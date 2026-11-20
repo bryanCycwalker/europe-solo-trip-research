@@ -1,0 +1,37 @@
+name: 資料錯誤回報
+description: 連結失效、營業時間或票價過期、行程不合理
+title: "[資料] 城市／項目："
+labels: ["資料錯誤"]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: 城市與項目
+      placeholder: 例：奧斯陸／維京時代博物館
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 問題類型
+      options:
+        - 連結失效或打開是別的內容
+        - 營業時間／休館日不對
+        - 票價或開賣日不對
+        - 交通班次或季節不對
+        - 行程排法不合理
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: correct
+    attributes:
+      label: 正確資訊與來源連結
+      description: 最好附官網連結和你查看的日期
+    validations:
+      required: true
+  - type: textarea
+    id: prompt
+    attributes:
+      label: 你當時怎麼問 Claude（選填）
+      description: 請不要貼出個人資料（姓名、護照、訂位代號等）

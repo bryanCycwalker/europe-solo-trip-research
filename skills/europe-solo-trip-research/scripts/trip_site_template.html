@@ -1,0 +1,945 @@
+<meta charset="utf-8">
+<title>{{NAME}}</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap">
+<style>
+/* Layout: a travel atlas. Home = four route cards over photos + a comparison table.
+   Route view = photo banner, direction switch (順遊 / 逆遊 / 並排), then the plan as sections with a sticky section nav. */
+:root {
+  --bg: #f5f6f3; --panel: #ffffff; --fg: #1c2830; --muted: #5b6970; --line: #d6dcdc;
+  --sea: #dce8ee; --land: #eef0e7; --land-hi: #f8f0d8; --border: #a9afa6;
+  --accent: #1d5d86; --accent-soft: #e1ecf3; --warn: #a1500f; --ok: #2b7a4b;
+  /* transport modes: Okabe–Ito colour-blind-safe hues, each also has its own dash pattern */
+  --m-flight: #6b7378; --m-train: #d55e00; --m-scenic: #e69f00; --m-bus: #cc79a7; --m-ferry: #0072b2; --m-night: #1c2830; --m-tour: #009e73;
+  --display: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  --body: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11181c; --panel: #172128; --fg: #e3e9ec; --muted: #9aa7ae; --line: #2b3940;
+  --sea: #0e2130; --land: #232e2c; --land-hi: #39382a; --border: #55615c;
+  --accent: #82b8dd; --accent-soft: #1c3343; --warn: #eba25a; --ok: #7fcf9c;
+  --m-flight: #aab4bb; --m-train: #f08a4b; --m-scenic: #f0b43c; --m-bus: #e59acb; --m-ferry: #56b4e9; --m-night: #e3e9ec; --m-tour: #2ec4a0; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11181c; --panel: #172128; --fg: #e3e9ec; --muted: #9aa7ae; --line: #2b3940;
+  --sea: #0e2130; --land: #232e2c; --land-hi: #39382a; --border: #55615c;
+  --accent: #82b8dd; --accent-soft: #1c3343; --warn: #eba25a; --ok: #7fcf9c;
+  --m-flight: #aab4bb; --m-train: #f08a4b; --m-scenic: #f0b43c; --m-bus: #e59acb; --m-ferry: #56b4e9; --m-night: #e3e9ec; --m-tour: #2ec4a0; color-scheme: dark }
+* { box-sizing: border-box }
+html, body { margin: 0 }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); line-height: 1.6; font-size: 15px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 40px }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bg) }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 22px }
+a { color: var(--accent); text-underline-offset: 3px }
+button { font: inherit; color: inherit }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+h1, h2, h3 { text-wrap: balance; margin: 0 }
+h1 { font-family: var(--display); font-size: clamp(1.6rem, 3.6vw, 2.4rem); letter-spacing: .02em }
+.sub { color: var(--muted); margin: 0 }
+.legend { font-size: .85rem; color: var(--muted); margin: 0 }
+/* home */
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
+@media (max-width: 700px) { .cards { grid-template-columns: minmax(0, 1fr) } }
+.card { position: relative; min-height: 430px; border-radius: 16px; overflow: hidden; border: 0; padding: 0; cursor: pointer; text-align: left;
+  display: flex; align-items: flex-end; background: #233; isolation: isolate }
+.card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; transition: transform .5s }
+.card::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(0 0 0 / 0) 15%, rgb(0 0 0 / .55) 45%, rgb(0 0 0 / .88) 100%) }
+@media (prefers-reduced-motion: no-preference) { .card:hover img { transform: scale(1.04) } }
+.card .in { padding: 22px 22px 20px; color: #fff; display: grid; gap: 10px; width: 100% }
+.card .tag { justify-self: start; font-size: .72rem; font-weight: 700; letter-spacing: .16em; padding: 2px 10px; border-radius: 999px; background: rgb(255 255 255 / .92); color: #1b2a33 }
+.card h2 { font-family: var(--display); font-size: clamp(1.6rem, 2.6vw, 2.1rem); line-height: 1.15; color: #fff; text-shadow: 0 2px 12px rgb(0 0 0 / .4) }
+.card .lead { margin: 0; font-size: 1rem; font-weight: 500; line-height: 1.5 }
+.card .nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin: 2px 0 }
+.card .nums span { display: grid; gap: 0; padding: 6px 8px; border-radius: 10px; background: rgb(255 255 255 / .14); border: 1px solid rgb(255 255 255 / .22); backdrop-filter: blur(4px) }
+.card .nums b { font-size: 1.35rem; line-height: 1.1; font-variant-numeric: tabular-nums }
+.card .nums small { font-size: .74rem; opacity: .85; white-space: nowrap }
+.card .nums .int { background: rgb(255 255 255 / .24); border-color: rgb(255 255 255 / .45) }
+.card .fit { margin: 0; font-size: .84rem; opacity: .85; padding-top: 8px; border-top: 1px solid rgb(255 255 255 / .25) }
+.card .fit strong { opacity: 1; letter-spacing: .08em; font-size: .74rem; margin-right: 6px }
+.card .go { justify-self: start; font-size: .86rem; font-weight: 700; padding: 5px 14px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .7) }
+.card:hover .go { background: #fff; color: #1b2a33 }
+/* sections */
+section.s { display: grid; gap: 10px; min-width: 0; scroll-margin-top: 70px }
+section.s > h2 { font-family: var(--display); font-size: 1.3rem; padding-bottom: 6px; border-bottom: 2px solid var(--fg) }
+.note { color: var(--muted); font-size: .88rem; margin: 0 }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel) }
+table { border-collapse: collapse; width: 100%; font-size: .92rem; font-variant-numeric: tabular-nums }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top }
+th { font-size: .78rem; letter-spacing: .06em; color: var(--muted); background: var(--accent-soft); white-space: nowrap }
+tr:last-child td { border-bottom: 0 }
+td.nw { white-space: nowrap }
+tr.hl td { background: var(--accent-soft) }
+.pill { display: inline-block; font-size: .78rem; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap }
+/* route view */
+.banner { position: relative; border-radius: 14px; overflow: hidden; min-height: 200px; display: flex; align-items: flex-end; isolation: isolate }
+.banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 60%; z-index: -2 }
+.banner::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(0 0 0 / 0) 20%, rgb(0 0 0 / .75)) }
+.banner .in { padding: 18px 20px; color: #fff; display: grid; gap: 4px }
+.banner h1 { color: #fff }
+.back { justify-self: start; background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; font-weight: 700 }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel) }
+.seg button { border: 0; background: none; padding: 8px 16px; cursor: pointer }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--panel); font-weight: 700 }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center }
+nav.toc { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); padding-block: 8px; display: flex; gap: 6px; overflow-x: auto; border-bottom: 1px solid var(--line) }
+nav.toc a { white-space: nowrap; text-decoration: none; font-size: .88rem; padding: 3px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--fg); background: var(--panel) }
+.cols { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) }
+.cols.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
+@media (max-width: 860px) { .cols.two { grid-template-columns: minmax(0, 1fr) } }
+.coltitle { font-weight: 700; color: var(--accent); margin: 0 }
+.why { margin: 0; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; font-size: .92rem }
+/* maps */
+.mapbox { position: relative; background: var(--sea); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; touch-action: none }
+.mapbox svg { display: block; width: 100%; height: auto; max-height: 68vh; user-select: none }
+.land path { fill: var(--land); stroke: var(--border); stroke-width: .7; vector-effect: non-scaling-stroke }
+.hi path { fill: var(--land-hi); stroke: var(--border); stroke-width: .8; vector-effect: non-scaling-stroke }
+.rt { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round }
+.rt.dim { opacity: .25 }
+.base { fill: var(--fg); stroke: var(--panel); vector-effect: non-scaling-stroke; stroke-width: 2 }
+.pt { stroke: var(--panel); vector-effect: non-scaling-stroke; stroke-width: 1.5; fill: var(--muted); cursor: pointer }
+.pt.on { fill: var(--warn) }
+.lbl { fill: var(--fg); paint-order: stroke; stroke: var(--sea); stroke-width: 3px; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; font-weight: 500 }
+.lbl.b { font-weight: 700 }
+.mkey { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .82rem; color: var(--muted) }
+.mkey i { display: inline-block; width: 18px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 5px }
+.slider { display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px }
+.slider input { width: 100% }
+.daycard { display: grid; gap: 4px; align-content: start }
+.daycard b { font-size: 1.05rem }
+.daycard .p { color: var(--muted); font-size: .9rem; margin: 0 }
+.sbtn { display: flex; gap: 8px; align-items: center }
+.sbtn button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 4px 12px; cursor: pointer }
+.zoom { position: absolute; top: 10px; right: 10px; display: grid; gap: 6px }
+.zoom button { width: 34px; height: 34px; border: 1px solid var(--line); background: var(--panel); border-radius: 8px; cursor: pointer }
+.pop { position: absolute; left: 10px; bottom: 10px; max-width: 320px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; font-size: .9rem; box-shadow: 0 4px 14px rgb(0 0 0 / .14) }
+.pop[hidden] { display: none }
+.credit { font-size: .75rem; color: var(--muted); margin: 0 }
+.idx { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px }
+.idx div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px }
+.idx h3 { font-size: 1rem; margin-bottom: 4px; font-family: var(--display) }
+.idx ul { margin: 0; padding-left: 1.1em; font-size: .9rem }
+footer { color: var(--muted); font-size: .78rem; display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 12px }
+.cols > div { align-content: start }
+.trtog { display: inline-flex; gap: 6px; align-items: center; font-size: .85rem; color: var(--muted); cursor: pointer }
+.slots { display: grid; gap: 8px; margin-top: 4px }
+.slot { display: grid; grid-template-columns: 3.2em minmax(0, 1fr); gap: 8px; align-items: start }
+.slot .when { font-size: .78rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 6px; text-align: center; padding: 1px 0 }
+.slot p { margin: 0 }
+.slot ul { margin: 2px 0 0; padding: 0; list-style: none; font-size: .9rem; color: var(--muted); display: grid; gap: 1px }
+.daycard { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px }
+.pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px }
+.pcard { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; align-content: start }
+.pcard h3 { font-family: var(--display); font-size: 1.05rem; display: flex; gap: 8px; align-items: center }
+.pcard .it { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 2px; font-size: .9rem }
+.pcard .it:first-of-type { border-top: 0; padding-top: 0 }
+.pcard .k { color: var(--muted); font-size: .82rem }
+.flag { width: 27px; height: 18px; border-radius: 2px; flex: none; box-shadow: 0 0 0 1px var(--line) }
+.more { justify-self: start; border: 1px solid var(--accent); color: var(--accent); background: var(--panel); border-radius: 999px; padding: 6px 18px; cursor: pointer; font-weight: 700 }
+.tours a { white-space: nowrap }
+[hidden] { display: none !important }
+/* country tints in the skeleton: same lightness and chroma, only the hue changes, so they sit together */
+tr.ct td { background: oklch(96% .035 var(--h)) }
+tr.ct td:first-child { box-shadow: inset 4px 0 oklch(70% .09 var(--h)) }
+.cchips { display: flex; flex-wrap: wrap; gap: 6px }
+.cchips span { display: inline-flex; gap: 6px; align-items: center; font-size: .82rem; padding: 2px 10px 2px 4px; border-radius: 999px; background: oklch(96% .035 var(--h)); border: 1px solid oklch(85% .06 var(--h)) }
+.cchips .flag { width: 21px; height: 14px }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) tr.ct td, :root:not([data-theme="light"]) .cchips span { background: oklch(30% .035 var(--h)) } }
+:root[data-theme="dark"] tr.ct td, :root[data-theme="dark"] .cchips span { background: oklch(30% .035 var(--h)) }
+/* trip-date controls in the skeleton */
+tr.drow td { background: var(--accent-soft); font-weight: 500 }
+.dctl { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap }
+.dctl button, .dpick { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 2px 9px; cursor: pointer; line-height: 1.5; font-size: .85rem }
+.dctl button:hover, .dpick:hover { border-color: var(--accent) }
+.dctl .dval { min-width: 5.6em; text-align: center; font-variant-numeric: tabular-nums }
+.dpick { position: relative; display: inline-block }
+.dpick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0 }
+.dbanner { display: grid; gap: 4px; padding: 10px 14px; border-left: 3px solid var(--warn); background: var(--accent-soft); border-radius: 0 8px 8px 0 }
+.dbanner .more { padding: 2px 12px; font-size: .85rem }
+.warn { color: var(--warn) }
+.pinfo summary { cursor: pointer }
+.pinfo ul { margin: 4px 0 0; padding-left: 1.1em; font-size: .86rem; color: var(--muted) }
+.card .budget { margin: 0; font-size: .95rem; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap }
+.card .budget b { font-size: 1.2rem }
+.card .budget small { font-size: .74rem; opacity: .8 }
+dialog.banddlg { max-width: min(560px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--fg); padding: 18px 20px; box-shadow: 0 10px 40px rgb(0 0 0 / .3) }
+dialog.banddlg::backdrop { background: rgb(0 0 0 / .45) }
+dialog.banddlg h3 { font-family: var(--display); margin-bottom: 8px }
+dialog.banddlg textarea { width: 100%; font: inherit; font-size: .88rem; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--bg); color: var(--fg) }
+.bd-btns { display: grid; gap: 8px; margin: 12px 0 }
+.bd-btns .more { justify-self: stretch; text-align: center }
+/* folded blocks (passes) */
+details.fold > summary { cursor: pointer; font-weight: 700; color: var(--accent); padding: 8px 0; list-style: none }
+details.fold > summary::before { content: "▸ "; }
+details.fold[open] > summary::before { content: "▾ "; }
+details.tier { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 4px 14px 12px; margin-top: 10px }
+details.tier > summary { cursor: pointer; font-family: var(--display); font-size: 1.08rem; font-weight: 700; padding: 8px 0; display: flex; gap: 8px; align-items: center }
+details.tier > summary .note { font-family: var(--body); font-weight: 400 }
+details.tier .pcard { background: var(--bg) }
+</style>
+
+<div class="wrap" id="app"></div>
+
+<script>
+const D = {{DATA}};
+const W0 = {{W}}, H0 = {{H}};
+const BASEMAP = `<g class="land">{{LAND}}</g><g class="hi">{{HI}}</g>`;
+const MODE = { flight: ['✈️', '飛機', '--m-flight', '4 4'], train: ['🚆', '火車', '--m-train', ''], scenic: ['🚞', '交通體驗', '--m-scenic', '12 3'],
+  bus: ['🚌', '巴士', '--m-bus', '8 3 2 3'], ferry: ['⛴️', '渡輪', '--m-ferry', '6 4'], night_ferry: ['🛳️', '夜船', '--m-night', '9 4 2 4'], tour: ['🚐', '一日團', '--m-tour', '2 3'],
+  local: ['🚇', '市內交通', '--m-tour', '2 3'], funicular: ['🚡', '纜車', '--m-scenic', '2 3'] };
+const STAB = { '穩定': '🟢 穩定', '普通': '🟡 普通', '注意': '🔴 注意' };
+const WK = '日一二三四五六';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const A = (href, text) => `<a href="${esc(href)}" target="_blank" rel="noopener">${text}</a>`;
+const md = s => esc(s).replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+  .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '$1').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+const fd = iso => { if (!/^\d{4}-\d\d-\d\d$/.test(iso || '')) return md(iso); const d = new Date(iso + 'T12:00:00'); return `${d.getMonth() + 1}/${d.getDate()}（${WK[d.getDay()]}）` };
+const app = document.getElementById('app');
+const table = (heads, rows, cls = []) => `<div class="tbl"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>` +
+  rows.map((r, ri) => `<tr${cls[ri] ? (/=/.test(cls[ri]) ? ' ' + cls[ri] : ` class="${cls[ri]}"`) : ''}>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('') + `</tbody></table></div>`;
+const city = (v, id) => (v.cities[id] || D.extraCities[id] || { label: id }).label;
+const nm = (v, id) => v.cities[id]?.label || v.places[id]?.label || D.extraCities[id]?.label || id || '';
+const opInfo = id => cur.v?.operators?.[id] || D.shared.operators?.[id];
+const opLink = id => { const o = opInfo(id); return o ? (o.url ? A(o.url, esc(o.name)) : esc(o.name)) : esc(id || '—') };
+const opStab = id => { const o = opInfo(id); return o ? (STAB[o.stability] || '❓') : '❓' };
+const gmaps = p => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.query || p.label)}`;
+// a place links to its official site; without one, to its Google Maps entry
+function placeLink(v, pid) { const p = v.places[pid]; if (!p) return esc(pid); return A(p.url || gmaps(p), esc(p.label)) }
+// day-card line: europesolo partner booking link first (when there is one), official site next to it
+function placeLine(v, pid) { const p = v.places[pid]; if (!p?.book) return placeLink(v, pid);
+  return `${A(p.book, esc(p.label))} <span class="note">（${A(p.book, '本站推薦訂票')}｜${A(p.url || gmaps(p), p.url ? '官網' : 'Google 地圖')}）</span>` }
+
+/* ---------- links open translated into the reader's language (Google Translate proxy) ---------- */
+const LANG = navigator.language || 'zh-TW';
+const LANGNAME = (() => { try { return new Intl.DisplayNames([LANG], { type: 'language' }).of(LANG) } catch (e) { return LANG } })();
+let TR = !/^en/i.test(LANG);
+try { const t = localStorage.getItem('trlinks'); if (t) TR = t === '1' } catch (e) {}
+// sites that already have the reader's language, or that break behind the proxy
+const NO_TR = /(^|\.)(google\.[a-z.]+|goo\.gl|translate\.goog|klook\.com|kkday\.com|getyourguide\.[a-z.]+|trip\.com|booking\.com|europesolo\.com|wikimedia\.org|wikipedia\.org|openstreetmap\.org|naturalearthdata\.com|[a-z.]*\.tw)$/i;
+function trURL(u) {
+  try {
+    const x = new URL(u);
+    if (!/^https?:$/.test(x.protocol) || NO_TR.test(x.hostname) || /\/(zh|zh-tw|zh-hant|zh-cn|tw|cn)(\/|$)/i.test(x.pathname)) return null;
+    const q = new URLSearchParams(x.search); q.set('_x_tr_sl', 'auto'); q.set('_x_tr_tl', LANG); q.set('_x_tr_hl', LANG);
+    return `https://${x.hostname.replace(/-/g, '--').replace(/\./g, '-')}.translate.goog${x.pathname}?${q}${x.hash}`;
+  } catch (e) { return null }
+}
+// The href itself is rewritten (not swapped at click time): the page host opens links from its own
+// click handler, which runs before ours, so a click-time swap never reached the opened tab.
+function trA(a) {
+  if (!a.dataset.o) a.dataset.o = a.getAttribute('href') || '';
+  const t = TR && trURL(a.dataset.o); a.setAttribute('href', t || a.dataset.o);
+  if (t) a.title = '經 Google 翻譯開啟（原網址：' + a.dataset.o + '）'; else a.removeAttribute('title');
+}
+const trAll = root => root.querySelectorAll('a[target="_blank"]').forEach(trA);
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType !== 1) return; if (n.matches('a[target="_blank"]')) trA(n); trAll(n) })))
+  .observe(document.getElementById('app'), { childList: true, subtree: true });
+const trToggle = () => `<label class="trtog" title="訂票、付款頁面經過翻譯可能出錯，訂票時建議關掉"><input type="checkbox" class="trchk"${TR ? ' checked' : ''}> 🌐 外站連結自動翻譯成${esc(LANGNAME)}（訂票時建議關掉）</label>`;
+function bindTr() { app.querySelectorAll('.trchk').forEach(c => c.onchange = () => { TR = c.checked; try { localStorage.setItem('trlinks', TR ? '1' : '0') } catch (e) {}
+  app.querySelectorAll('.trchk').forEach(x => x.checked = TR); trAll(app) }) }
+
+/* ---------- flags (drawn, because Windows shows flag emoji as letters) ---------- */
+const FLAG = {
+  '丹麥': '<rect width="30" height="20" fill="#c8102e"/><rect x="9" width="3.5" height="20" fill="#fff"/><rect y="8.25" width="30" height="3.5" fill="#fff"/>',
+  '挪威': '<rect width="30" height="20" fill="#ba0c2f"/><rect x="8" width="6" height="20" fill="#fff"/><rect y="7" width="30" height="6" fill="#fff"/><rect x="9.5" width="3" height="20" fill="#00205b"/><rect y="8.5" width="30" height="3" fill="#00205b"/>',
+  '瑞典': '<rect width="30" height="20" fill="#006aa7"/><rect x="9" width="3.5" height="20" fill="#fecc02"/><rect y="8.25" width="30" height="3.5" fill="#fecc02"/>',
+  '芬蘭': '<rect width="30" height="20" fill="#fff"/><rect x="8" width="5" height="20" fill="#002f6c"/><rect y="7.5" width="30" height="5" fill="#002f6c"/>',
+  '愛沙尼亞': '<rect width="30" height="20" fill="#fff"/><rect width="30" height="6.67" fill="#0072ce"/><rect y="6.67" width="30" height="6.67" fill="#000"/>',
+  '拉脫維亞': '<rect width="30" height="20" fill="#9e3039"/><rect y="8" width="30" height="4" fill="#fff"/>',
+  '立陶宛': '<rect width="30" height="20" fill="#c1272d"/><rect width="30" height="6.67" fill="#fdb913"/><rect y="6.67" width="30" height="6.67" fill="#006a44"/>',
+  'EU': '<rect width="30" height="20" fill="#003399"/>' + Array.from({ length: 12 }, (_, i) => `<circle cx="${15 + 6 * Math.cos(i * Math.PI / 6)}" cy="${10 + 6 * Math.sin(i * Math.PI / 6)}" r=".9" fill="#ffcc00"/>`).join('')
+};
+const flag = c => `<svg class="flag" viewBox="0 0 30 20" role="img" aria-label="${esc(c)}">${FLAG[c] || FLAG.EU}</svg>`;
+function countryOf(v, scope) {
+  const s = scope || '';
+  if (/波羅的海/.test(s)) return ['愛沙尼亞', '拉脫維亞', '立陶宛'];
+  for (const c of Object.values(v.cities)) { const l = c.label.split('（')[0]; if (l && s.includes(l) && FLAG[c.country]) return [c.country] }
+  for (const n of Object.keys(FLAG)) if (s.includes(n)) return [n];
+  if (/峽灣|縮影|Fjord/i.test(s)) return ['挪威'];
+  return ['EU'];
+}
+
+/* ---------- derived data ---------- */
+function stays(dir) { // consecutive nights per base
+  const out = [];
+  dir.days.forEach(d => {
+    const where = d.sleep || d.base; if (!where || where === 'plane') return;
+    const last = out[out.length - 1];
+    if (last && last.where === where) { last.n++; last.to = d.date; last.places.push(...(d.places || [])) }
+    else out.push({ where, from: d.date, to: d.date, n: 1, places: [...(d.places || [])] });
+  });
+  out.forEach(s => { const e = new Date(s.to + 'T12:00:00'); e.setDate(e.getDate() + 1); s.out = e.toISOString().slice(0, 10) });
+  return out;
+}
+// the reader's own interest categories from the intake (site.json "interests"), counted over the places the plan visits
+const INTERESTS = (D.interests || []).map(i => ({ emoji: i.emoji || '', label: i.label, re: new RegExp(i.match || i.label, 'i') }));
+function stats(v) {
+  const f = v.directions.forward, st = stays(f).filter(s => !/night|plane/.test(s.where));
+  const countries = new Set(st.map(s => v.cities[s.where]?.country).filter(Boolean));
+  const used = new Set(f.days.flatMap(d => [...(d.places || []), ...(d.slots || []).flatMap(s => s.places || [])]));
+  const types = [...used].map(k => v.places[k]).filter(Boolean).map(p => `${p.type} ${p.label}`);  // 峽灣 often appears in the name, not the type
+  const all = f.days.flatMap(d => moves(d).map(x => x.m.mode));
+  const bt = POOL.budget?.lodging ? budget(v, f).tot : null;
+  return { budget: bt && bt[1] ? bt : null, countries: countries.size, bases: st.length, moves: Math.max(0, st.length - 1),
+    trains: all.filter(m => m === 'train' || m === 'scenic').length, boats: all.filter(m => /ferry/.test(m)).length,
+    interests: INTERESTS.map(i => ({ ...i, n: types.filter(t => i.re.test(t)).length })) };
+}
+const ORIG = JSON.parse(JSON.stringify(D.variants));
+const addD = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) };
+const dd = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);   // days from a to b
+const WKRE = /週[一二三四五六日]|星期[一二三四五六日天]|周[一二三四五六日]/;
+let DATES = null;
+try { DATES = JSON.parse(localStorage.getItem('tripdates') || 'null') } catch (e) {}
+const origDates = () => ({ start: ORIG[0].directions.forward.start_date, end: ORIG[0].directions.forward.end_date });
+/* ---------- candidate pool: is a place open that day, what is it worth ---------- */
+const POOL = D.pool || { legs: [], budget: {} };
+// null when open on that date, else why not (season or weekday closure); places without pool data count as open
+function shutOn(p, iso) {
+  const o = p?.pool?.open; if (!o || !iso) return null;
+  const wd = new Date(iso + 'T12:00:00').getDay(), md = iso.slice(5);
+  if (Array.isArray(o.season) && !o.season.some(r => md >= r[0] && md <= r[1])) return o.season.length ? '不在開放季節' : '整個夏季都沒開';
+  if ((o.closed_wd || []).includes(wd)) return `週${WK[wd]}休館`;
+  return null;
+}
+const isInt = p => !!p && INTERESTS.some(i => i.re.test(`${p.type} ${p.label} ${(p.pool?.tags || []).join(' ')}`));
+const worthP = p => (p?.pool?.score ?? 5) + (isInt(p) ? 4 : 0) + ((p?.pool?.dur_h || 0) >= 3 ? 2 : 0);
+const usedIn = dir => new Set(dir.days.flatMap(d => [...(d.places || []), ...(d.slots || []).flatMap(s => s.places || [])]));
+const DTMODE = { train: 'train', bus: 'bus', ferry: 'ferry', scenic: 'scenic', tour: 'tour', car: 'tour' };
+// fill a free day at a stop from the pool: one day trip, or in-town sights that fit about 7 hours
+function planDay(v, dir, d) {
+  const used = usedIn(dir), base = d.base;
+  const cand = Object.entries(v.places).filter(([k, p]) => p.city === base && !used.has(k) && !shutOn(p, d.date) && p.pool)
+    .sort((a, b) => worthP(b[1]) - worthP(a[1]));
+  if (!cand.length) return false;
+  const [k0, p0] = cand[0], dt = p0.pool.daytrip;
+  if (dt && (dt.travel_h || 0) * 2 + (p0.pool.dur_h || 3) <= 11) {
+    d.slots = [{ when: '全天', text: `一日遊：${p0.label}${dt.how ? `（${dt.how}）` : ''}`, places: [k0],
+      move: { mode: DTMODE[dt.mode] || 'local', from: base, to: base, dur: dt.travel_h ? `單程約 ${dt.travel_h} 小時` : '' } }];
+  } else {
+    const pick = []; let h = 0;
+    for (const [k, p] of cand) { if (p.pool.daytrip) continue; const x = (p.pool.dur_h || 1.5) + .5; if (h + x > 7.5) continue; pick.push([k, p, h]); h += x; if (h >= 6.5) break }
+    if (!pick.length) return false;
+    const am = pick.filter(x => x[2] < 3.5), pm = pick.filter(x => x[2] >= 3.5);
+    const txt = xs => xs.map(([, p]) => p.label + (p.pool.crowd?.level >= 3 ? '（人多，早點去）' : '')).join('→');
+    d.slots = [am.length && { when: '上午', text: txt(am), places: am.map(x => x[0]) }, pm.length && { when: '下午', text: txt(pm), places: pm.map(x => x[0]) }].filter(Boolean);
+  }
+  d.places = d.slots.flatMap(s => s.places); d.text = d.slots.map(s => s.text).join('；'); d._auto = 1; delete d._free;
+  return true;
+}
+/* ---------- changing the trip dates (in the browser; nothing is re-researched) ----------
+   Like a flight search's ±1 day: moving the departure changes the first stop, moving the return changes the last stop.
+   A day gained is filled from the candidate pool (sights open that day, the reader's interests first); a day lost is
+   the least valuable day there (pool score, interests ×), moving inward when a stop has nothing left to give.
+   After re-dating, a day whose sights are closed on the new date is swapped with another day of the same stay when
+   that fixes it, otherwise flagged with open alternatives. Only the opened route is re-dated; others follow when opened. */
+function redateDir(dir0, S, E, v) {
+  const dir = JSON.parse(JSON.stringify(dir0)), days = dir.days, log = [];
+  const off = dd(dir.start_date, days[0].date);
+  const movesOut = d => d.move || (d.slots || []).some(s => s.move && typeof s.move === 'object' && s.move.from !== s.move.to && v.cities[s.move.from] && v.cities[s.move.to] && s.move.mode !== 'local');
+  const bedOf = d => d.sleep && !/night|plane/.test(d.sleep) ? d.sleep : d.base;
+  const freeDay = base => ({ base, sleep: base, _free: 1, places: [], text: '彈性日', slots: [{ when: '全天', text: '彈性日：休息、洗衣服，或補前面沒排到的景點' }] });
+  // a day's worth: its sights, plus a whole-day outing (a hike or day trip is one sight but fills the day)
+  const worth = d => (d.places || []).reduce((s, p) => s + worthP(v.places[p]), 0) + ((d.slots || []).some(s => s.when === '全天') ? 8 : 0);
+  const home = c => /taipei|tpe/.test(c || '');
+  // remove the least valuable day of the whole trip: a free day first, then the lowest pool worth; short stays (≤2 nights)
+  // are protected so a city is not hollowed out, and ties go to the end of the trip that moved
+  const drop = fromEnd => {
+    const st = stays(dir), nOf = d => (st.find(s => s.where === bedOf(d) && d.date >= s.from && d.date <= s.to) || {}).n || 1;
+    const fx = days.map((d, i) => d.fixed ? i : -1).filter(i => i >= 0), f0 = fx.length ? fx[0] : Infinity, f1 = fx.length ? fx[fx.length - 1] : -1;
+    // with fixed days (business, a wedding…) only the part before them changes for the start date, after them for the end date
+    const cand = days.map((d, i) => [d, i]).filter(([d, i]) => !d.fixed && (fromEnd ? i > f1 : i < f0) && !movesOut(d) && d !== days[0] && d !== days[days.length - 1] && !/night|plane/.test(bedOf(d)));
+    if (!cand.length) return false;
+    const key = ([d, i]) => (d._free ? -100 : 0) + worth(d) + (nOf(d) <= 2 ? 8 : 0) + (fromEnd ? (days.length - i) : i) * .15;
+    cand.sort((a, b) => key(a) - key(b));
+    const [d, i] = cand[0]; days.splice(i, 1);
+    if (!d._free) log.push(`拿掉了原本 ${fd(d.date)} 在${city(v, d.base)}的一天${(d.places || []).length ? '（' + d.places.map(p => nm(v, p)).join('、') + '）' : ''}`);
+    return true;
+  };
+  // the part both dates move together shifts the whole trip; only what is left over adds or removes days
+  const hasFixed = days.some(d => d.fixed);
+  // fixed days keep their calendar dates, so the trip never shifts as a whole: each end adds or drops its own days
+  const ds = dd(dir.start_date, S), de = dd(dir.end_date, E), t = !hasFixed && ds * de > 0 ? Math.sign(ds) * Math.min(Math.abs(ds), Math.abs(de)) : 0;
+  const addStart = t - ds, addEnd = de - t;
+  days.forEach(d => d._old = d.date);
+  const fxNote = hasFixed ? '（固定行程的日子不會動）' : '';
+  for (let n = 0; n < -addStart; n++) if (!drop(false)) return { err: `出發日太晚：每個住宿點至少要留一晚，沒有可以再拿掉的天數了${fxNote}` };
+  for (let n = 0; n < -addEnd; n++) if (!drop(true)) return { err: `回程日太早：每個住宿點至少要留一晚，沒有可以再拿掉的天數了${fxNote}` };
+  // a gained day goes to the stop whose best unplanned candidate is worth the most (interests first); without pool
+  // data it goes to the first or last stop, like the ±1-day of a flight search
+  const reserved = new Set();
+  const addDay = atEnd => {
+    const fxd = days.filter(d => d.fixed), fA = fxd[0], fZ = fxd[fxd.length - 1];
+    const used = usedIn(dir), st = stays(dir).filter(s => !/night|plane/.test(s.where) && !home(s.where) && (!fA || (atEnd ? s.from > fZ.date : s.to < fA.date)));
+    if (fA && !st.length) {   // nothing before (after) the fixed days: arrive a day earlier (stay a day longer) in that city
+      const k = atEnd ? days.indexOf(fZ) + 1 : days.indexOf(fA), c = bedOf(atEnd ? fZ : fA);
+      days.splice(Math.min(k, days.length - 1), 0, { ...freeDay(c), date: (atEnd ? fZ : fA).date }); return }
+    const best = s => { const c = Object.entries(v.places).filter(([k, p]) => p.city === s.where && p.pool && !used.has(k) && !reserved.has(k)).sort((a, b) => worthP(b[1]) - worthP(a[1]))[0]; return c ? [worthP(c[1]), c[0]] : [0, null] };
+    if (!st.length) return;
+    let pickS = atEnd ? st[st.length - 1] : st[0], top = best(pickS);
+    st.forEach(s => { const b = best(s); if (b[0] > top[0] + .5) { pickS = s; top = b } });
+    if (top[1]) reserved.add(top[1]);
+    // after the stop's last day (the trip's final departure day stays last)
+    let idx = days.map((d, i) => [d, i]).filter(([d]) => bedOf(d) === pickS.where && (!d.date || (d.date >= pickS.from && d.date <= pickS.to))).map(x => x[1]).pop();
+    idx = Math.min((idx ?? days.length - 2) + 1, days.length - 1);
+    days.splice(idx, 0, { ...freeDay(pickS.where), date: days[idx - 1].date });   // provisional date until all days are re-dated
+  };
+  for (let n = 0; n < addStart; n++) addDay(false);
+  for (let n = 0; n < addEnd; n++) addDay(true);
+  days.forEach((d, i) => { d.date = addD(S, off + i); if (d._old && dd(d._old, d.date) % 7 && WKRE.test([d.text, ...(d.slots || []).map(s => s.text)].join(' '))) d._wk = d._old });
+  // fill the gained days from the pool (after dating them, so opening days are checked on the real date)
+  days.filter(d => d._free).forEach(d => { if (planDay(v, dir, d)) log.push(`${fd(d.date)} 在${city(v, d.base)}加排：${d.places.map(p => nm(v, p)).join('、')}`);
+    else log.push(`${fd(d.date)} 在${city(v, d.base)}多一天彈性日（候補景點這天都沒開或已排過）`) });
+  // closed on the new date: swap with another day of the same stay when that clears both, else flag
+  const shut = d => (d.places || []).map(p => [p, shutOn(v.places[p], d.date)]).filter(x => x[1]);
+  const content = ['slots', 'places', 'text', '_wk', '_auto', '_free'];
+  days.forEach((d, i) => {
+    if (!shut(d).length || movesOut(d) || d.fixed) return;
+    const j = days.findIndex((e, jj) => jj !== i && bedOf(e) === bedOf(d) && !movesOut(e) && !e.fixed && Math.abs(jj - i) < 8 &&
+      !(d.places || []).some(p => shutOn(v.places[p], e.date)) && !(e.places || []).some(p => shutOn(v.places[p], d.date)));
+    if (j < 0) return;
+    const e = days[j], tmp = {}; content.forEach(c => { tmp[c] = d[c]; d[c] = e[c]; e[c] = tmp[c] });
+    log.push(`${fd(d.date)} 與 ${fd(e.date)} 的${city(v, d.base)}行程對調（避開休館）`);
+  });
+  days.forEach(d => { const s = shut(d); if (!s.length) { delete d._shut; return }
+    const used = usedIn(dir);
+    d._shut = s.map(([p, why]) => ({ p, why })); d._alt = Object.entries(v.places).filter(([k, p]) => p.city === d.base && !used.has(k) && p.pool && !p.pool.daytrip && !shutOn(p, d.date))
+      .sort((a, b) => worthP(b[1]) - worthP(a[1])).slice(0, 2).map(x => x[0]) });
+  const nShut = days.filter(d => d._shut).length; if (nShut) log.push(`${nShut} 天有景點在新日期休館，每日地圖標 ⚠️ 並列出替代`);
+  const shifts = days.filter(d => d._old).map(d => dd(d._old, d.date)).sort((a, b) => a - b), k = shifts[Math.floor(shifts.length / 2)] || 0;
+  (dir.prep || []).forEach(p => { if (k && /^\d{4}-\d\d-\d\d$/.test(p.when || '')) { p.when = addD(p.when, k); p.rule = `${p.rule ? p.rule + '｜' : ''}日期跟著行程平移 ${k > 0 ? '+' : ''}${k} 天，請再確認`; } });
+  dir.start_date = S; dir.end_date = E; dir._log = log; dir._shift = k;
+  return { dir };
+}
+function applyDates(i) {
+  const o = ORIG[i];
+  if (!DATES) { D.variants[i] = JSON.parse(JSON.stringify(o)); return null }
+  const v = JSON.parse(JSON.stringify(o));
+  for (const k of Object.keys(v.directions)) { const r = redateDir(o.directions[k], DATES.start, DATES.end, o); if (r.err) return r.err; v.directions[k] = r.dir }
+  v._dates = { ...DATES }; D.variants[i] = v; return null;
+}
+const ensureDates = id => { const i = D.variants.findIndex(x => x.id === id); const want = DATES ? DATES.start + DATES.end : '';
+  const has = D.variants[i]._dates ? D.variants[i]._dates.start + D.variants[i]._dates.end : ''; if (want !== has) applyDates(i) };
+const curDates = () => DATES || origDates();
+/* how far the dates may move: a month before the planned departure to a month after the planned return,
+   at most 89 nights (Schengen: 90 days in any 180 for a Taiwan passport), and within this skeleton's night band */
+const nightsOf = dir => dir.days.filter(d => d.sleep !== 'plane').length;
+const N0 = () => nightsOf(ORIG[0].directions.forward);
+const BAND = () => D.band || [N0() - 5, N0() + 5];
+const nightsFor = p => { const o = origDates(); return N0() - dd(o.start, p.start) + dd(o.end, p.end) };
+const LIMITS = () => { const o = origDates(); return { min: addD(o.start, -30), max: addD(o.end, 30) } };
+// date control used in the skeleton's first (出發) and last (回到台灣) rows
+const dctl = which => { const d = curDates()[which], L = LIMITS();
+  return `<span class="dctl" data-which="${which}"><button type="button" data-n="-1" aria-label="${which === 'start' ? '出發' : '回程'}提前一天">◀</button>` +
+    `<b class="dval">${fd(d)}</b><button type="button" data-n="1" aria-label="${which === 'start' ? '出發' : '回程'}延後一天">▶</button>` +
+    `<label class="dpick" title="直接選日期">📅<input type="date" value="${d}" min="${L.min}" max="${L.max}" aria-label="選${which === 'start' ? '出發' : '回程'}日期"></label></span>` };
+let dTimer = 0, dPend = null, dLast = 'start';
+function bindDates() {
+  app.querySelectorAll('.dctl').forEach(c => {
+    const which = c.dataset.which;
+    const set = iso => { dPend = { ...(dPend || curDates()), [which]: iso }; dLast = which;
+      app.querySelectorAll(`.dctl[data-which="${which}"] .dval`).forEach(b => b.innerHTML = fd(iso));
+      app.querySelectorAll(`.dctl[data-which="${which}"] input`).forEach(x => x.value = iso);
+      const st = document.getElementById('dstat'); if (st) st.textContent = `⏳ 1 秒後重新排行程日期…（${nightsFor(dPend)} 晚）`;
+      clearTimeout(dTimer); dTimer = setTimeout(commitDates, 1000) };
+    c.querySelectorAll('button').forEach(b => b.onclick = () => set(addD(dPend?.[which] || curDates()[which], +b.dataset.n)));
+    const inp = c.querySelector('input'); inp.onchange = () => inp.value && set(inp.value);
+    c.querySelector('.dpick').onclick = e => { if (e.target === inp) return; e.preventDefault(); try { inp.showPicker() } catch (er) { inp.focus() } };
+  });
+  const rs = document.getElementById('dreset'); if (rs) rs.onclick = () => { DATES = null; saveDates(); rerender() };
+}
+const saveDates = () => { try { localStorage.setItem('tripdates', JSON.stringify(DATES)) } catch (e) {} };
+function commitDates() {
+  const p = dPend; dPend = null; if (!p) return;
+  const L = LIMITS(), n = nightsFor(p), [lo, hi] = BAND();
+  const say = msg => { rerender(); const s = document.getElementById('dstat'); if (s) s.textContent = msg };
+  if (dd(p.start, p.end) < 3) return say('⚠️ 回程要比出發晚至少 3 天');
+  if (p.start < L.min || p.end > L.max) return say(`⚠️ 日期只能在 ${fd(L.min)}（原訂出發前一個月）到 ${fd(L.max)}（原訂回程後一個月）之間`);
+  if (n > 89) return say('⚠️ 台灣護照在申根區 180 天內最多停留 90 天，這段太長了');
+  if (n < lo || n > hi) return bandDialog(p, n);
+  const o = origDates(), prev = DATES;
+  DATES = p.start === o.start && p.end === o.end ? null : p;
+  const i = D.variants.findIndex(x => x.id === cur.v.id), err = applyDates(i);
+  if (err) { DATES = prev; applyDates(i); return say('⚠️ ' + err) }
+  saveDates(); rerender();
+}
+// outside this skeleton's night band: warn first; the page cannot research a new skeleton itself, so it writes the
+// request for Claude (copy and paste into the chat that made this site)
+function bandDialog(p, n) {
+  const [lo, hi] = BAND(), v = cur.v, o = origDates();
+  const edge = n < lo ? lo : hi;
+  const near = dLast === 'start' ? { start: addD(o.start, N0() + dd(o.end, p.end) - edge), end: p.end } : { start: p.start, end: addD(o.end, edge - N0() + dd(o.start, p.start)) };
+  const tierName = TIER[tier];
+  const req = `請用 europe-solo-trip-research skill 更新「${D.name}」網站${D.artifact_url ? `（${D.artifact_url}）` : ''}：` +
+    `路線 ${v.id}「${v.title}」改成 ${fd(p.start)} 從台灣出發、${fd(p.end)} 回到台灣，共 ${n} 晚，超出目前骨架 ${lo}–${hi} 晚的範圍。` +
+    `請查這個長度的城市骨架（必要時增減城市並重畫地圖）、候補景點資料庫、交通與預算（預算等級：${tierName}），沿用我的興趣：${INTERESTS.map(i => i.label).join('、') || '無特別指定'}；其他路線維持不變，發布到同一個網址。`;
+  let dlg = document.getElementById('banddlg'); if (dlg) dlg.remove();
+  dlg = document.createElement('dialog'); dlg.id = 'banddlg'; dlg.className = 'banddlg';
+  dlg.innerHTML = `<h3>⚠️ ${n} 晚超出這版行程能調整的範圍</h3>` +
+    `<p>這版是 <strong>${lo}–${hi} 晚</strong>的骨架，在範圍內才能直接在網頁上重排。改成 ${n} 晚需要${n < lo ? '刪減城市' : '增加城市'}、重畫地圖，` +
+    `得請 Claude 重新查資料、重做這條路線的網頁，會花一段時間和較多用量。新版發布前，這個頁面維持原樣。</p>` +
+    `<div class="bd-btns"><button type="button" class="more" data-act="near">回到最接近的可用日期（${fd(near.start)} → ${fd(near.end)}，${edge} 晚）</button>` +
+    `<button type="button" class="more" data-act="ask">請 Claude 重做這條路線</button><button type="button" class="more" data-act="cancel">取消</button></div>` +
+    `<div class="bd-req" hidden><p class="note">把下面這段貼到做這個網站的 Claude 對話（已嘗試自動複製）：</p><textarea rows="5" readonly>${esc(req)}</textarea>` +
+    `<button type="button" class="more" data-act="copy">複製</button> <span class="note bd-ok"></span></div>`;
+  document.body.appendChild(dlg);
+  const copy = async () => { const ta = dlg.querySelector('textarea'); let ok = false;
+    try { await navigator.clipboard.writeText(req); ok = true } catch (e) { try { ta.select(); ok = document.execCommand('copy') } catch (e2) {} }
+    dlg.querySelector('.bd-ok').textContent = ok ? '已複製 ✅' : '請手動選取複製'; };
+  dlg.onclick = e => { const a = e.target.dataset?.act; if (!a) return;
+    if (a === 'cancel') { dlg.close(); rerender() }
+    if (a === 'near') { dlg.close(); dPend = near; commitDates() }
+    if (a === 'ask') { dlg.querySelector('.bd-req').hidden = false; copy() }
+    if (a === 'copy') copy() };
+  dlg.addEventListener('close', () => setTimeout(() => dlg.remove(), 0));
+  try { dlg.showModal() } catch (e) { dlg.setAttribute('open', '') }
+}
+function rerender() { const y = scrollY; routeView(cur.v.id, true); scrollTo(0, y) }
+function dateBanner(v) {
+  const o = origDates(), f = v.directions.forward, [lo, hi] = BAND(), L = LIMITS();
+  const range = `可以挪到 ${fd(L.min)}–${fd(L.max)} 之間；這版骨架是 ${lo}–${hi} 晚，範圍內在網頁上直接重排（補進候補景點、或拿掉最不影響的一天），超出會先提醒`;
+  if (!DATES) return `<p class="note" id="dstat">示意日期 ${fd(o.start)} 出發、${fd(o.end)} 回到台灣（${N0()} 晚）。用表格第一列和最後一列的 ◀ ▶ 或 📅 改日期，像查機票一樣前後挪一天，停手 1 秒後重排；${range}。</p>`;
+  const wk = Object.values(v.directions).flatMap(x => x.days.filter(d => d._wk)).length;
+  const shift = f._shift % 7 !== 0;
+  return `<div class="dbanner"><p style="margin:0"><strong>日期已改成 ${fd(DATES.start)} 出發 → ${fd(DATES.end)} 回到台灣（${nightsFor(DATES)} 晚）</strong>（原本 ${fd(o.start)} → ${fd(o.end)}）　<button type="button" class="more" id="dreset">恢復原本日期</button></p>` +
+    Object.entries(v.directions).map(([k, x]) => x._log.length ? `<p class="note" style="margin:0">${Object.keys(v.directions).length > 1 ? (k === 'forward' ? '順遊：' : '逆遊：') : ''}${x._log.map(esc).join('；')}</p>` : '').join('') +
+    `<p class="note" style="margin:0" id="dstat">${shift ? '⚠️ 整段行程的星期幾變了：已依候補資料檢查休館日，只在某幾天開的巴士或船仍要再確認。' : ''}${wk ? `${hasRev(v) ? '順遊、逆遊共' : ''}有 ${wk} 天的行程文字寫了星期幾，在每日地圖會標 🔸。` : ''}` +
+    `開放日與季節用的是出發前查好的候補資料（多為 2026 年資訊），票價、班次、開賣日沒有即時重查，文字裡寫死的日期也不會跟著改；${range}。</p></div>`;
+}
+
+/* ---------- budget estimate (from pool/budget.json, pool/legs.json and the places' prices), one person, TWD ---------- */
+const TIER = { save: '省錢', mid: '中等', comfort: '舒適' };
+let tier = 'mid'; try { tier = localStorage.getItem('tier') || 'mid' } catch (e) {}
+const rng = x => Array.isArray(x) ? [+x[0], +(x[1] ?? x[0])] : (x == null || isNaN(+x) ? null : [+x, +x]);
+const twdOf = pr => { if (!pr) return null; const fx = POOL.budget?.fx?.[pr.cur]; if (pr.adult != null && fx) return pr.adult * fx; return pr.twd ?? (pr.adult === 0 ? 0 : null) };
+const legOf = m => (POOL.legs || []).find(l => l.from === m.from && l.to === m.to && l.mode === m.mode) || (POOL.legs || []).find(l => l.from === m.from && l.to === m.to);
+const wan = n => n >= 10000 ? `${(n / 10000).toFixed(n >= 100000 ? 0 : 1)} 萬` : `${Math.round(n / 100) * 100}`;
+const ntd = r => r ? (Math.round(r[0] / 1000) === Math.round(r[1] / 1000) ? `NT$ ${wan(r[0])}` : `NT$ ${wan(r[0])}–${wan(r[1])}`) : '❓';
+const CATS = ['機票', '住宿', '交通', '門票', '體驗', '伙食', '紀念品', '雜支'];
+function budget(v, dir, t = tier) {
+  const B = POOL.budget || {}, cats = Object.fromEntries(CATS.map(c => [c, { lo: 0, hi: 0, n: 0, miss: [] }]));
+  const add = (c, r, what) => { const x = cats[c]; if (r) { x.lo += r[0]; x.hi += r[1]; x.n++ } else x.miss.push(what) };
+  const home = c => /taipei|tpe/.test(c || '');
+  // long-haul: open jaw by the first arrival city and the last departure city
+  const fin = dir.days[0].move, fout = dir.days[dir.days.length - 1].move;
+  if (fin && fout) add('機票', rng(B.flights?.open_jaw?.[`taipei>${fin.to},${fout.from}>taipei`]), `${nm(v, fin.to)}進、${nm(v, fout.from)}出的機票`);
+  stays(dir).filter(s => !/night|plane/.test(s.where)).forEach(s => { const r = rng(B.lodging?.[s.where]?.[t]); add('住宿', r && [r[0] * s.n, r[1] * s.n], `${city(v, s.where)}住宿`) });
+  relocations(dir).forEach(({ m }) => { if (home(m.from) || home(m.to)) return; const L = legOf(m);
+    add(m.mode === 'scenic' ? '體驗' : m.mode === 'flight' ? '機票' : '交通', rng(L?.price_twd), `${nm(v, m.from)}→${nm(v, m.to)}`) });
+  const seen = new Set();
+  dir.days.forEach(d => {
+    const b = d.base; if (home(b)) return;
+    add('伙食', rng(B.food?.[b]?.[t]), `${city(v, b)}伙食`);
+    add('交通', rng(B.local_transport?.[b]), `${city(v, b)}市內交通`);
+    add('紀念品', rng(B.souvenir_per_day?.[t]), '紀念品'); add('雜支', rng(B.misc_per_day?.[t]), '雜支');
+    usedIn({ days: [d] }).forEach(p => { if (seen.has(p)) return; seen.add(p); const o = v.places[p]; if (!o) return;
+      const tw = twdOf(o.pool?.price); add(o.pool?.daytrip ? '體驗' : '門票', tw == null ? null : [tw, tw], o.label) });
+  });
+  const tot = CATS.reduce((a, c) => [a[0] + cats[c].lo, a[1] + cats[c].hi], [0, 0]);
+  return { cats, tot, miss: CATS.reduce((a, c) => a + cats[c].miss.length, 0) };
+}
+const HOW = { 機票: '台灣來回經濟艙（A 城進、B 城出），提早 6–9 個月訂', 住宿: '各城市 7 月每晚價格 × 晚數', 交通: '城際交通（含夜船艙房）＋每天的市內交通',
+  門票: '排進行程的景點票價加總（沒用通票）', 體驗: '觀光火車、峽灣船、一日遊景點', 伙食: '各城市每日餐費 × 天數', 紀念品: '每天預設額度，可自行調整', 雜支: 'eSIM、寄物、洗衣等' };
+const tierSeg = () => `<div class="seg" role="group" aria-label="預算等級">${Object.entries(TIER).map(([k, n]) => `<button type="button" data-tier="${k}" aria-pressed="${k === tier}">${n}</button>`).join('')}</div>`;
+function budgetSec(v, dirs, cols) {
+  const B = POOL.budget || {};
+  if (!B.lodging) { sec('s-bud', '預算估算', '<p class="note">預算資料還沒準備好。</p>'); return }
+  sec('s-bud', '預算估算（一個人）', `<div class="bar">${tierSeg()}<span class="note">${esc(B.tiers?.[tier] || '')}</span></div>` +
+    cols(x => { const r = budget(v, x);
+      return table(['類別', '估計金額', '怎麼算'], [...CATS.map(c => { const k = r.cats[c];
+        return [c, k.n ? ntd([k.lo, k.hi]) + (k.miss.length ? ` <span class="note">＋${k.miss.length} 項未知</span>` : '') : '❓', `<span class="note">${HOW[c]}${k.miss.length ? `；缺：${esc(k.miss.slice(0, 4).join('、'))}${k.miss.length > 4 ? '…' : ''}` : ''}</span>`] }),
+        ['<strong>合計</strong>', `<strong>${ntd(r.tot)}</strong>`, `<span class="note">${r.miss ? `另有 ${r.miss} 項查不到價格，沒算進去` : '全部項目都有估價'}</span>`]],
+        [...CATS.map(() => ''), 'hl']) }) +
+    `<p class="note">全部是估計範圍，用 2026 年價格加 7 月旺季推估 🔸；匯率 ${B.fx ? Object.entries(B.fx).filter(([k]) => /^[A-Z]{3}$/.test(k)).map(([k, x]) => `1 ${k}≈${x}`).join('、') : '❓'}（${esc(B.fx?.date || '日期 ❓')}）。改日期、換等級會即時重算；票價開賣後以官網為準。</p>`);
+  app.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => { tier = b.dataset.tier; try { localStorage.setItem('tier', tier) } catch (e) {} rerender() });
+}
+
+// position of a leg within its day (the day's main move sits in the slot marked move: "day")
+const slotIdx = (d, x) => { const i = (d.slots || []).findIndex(s => x.main ? s.move === 'day' : s.move === x.m); return i < 0 ? 99 : i };
+// moves that change where you sleep (moving house); day trips come back to the same bed and are left out
+function relocations(dir) {
+  const out = []; let prev = null; const beds = new Set(stays(dir).map(s => s.where));
+  dir.days.forEach((d, i) => {
+    const bed = d.sleep || d.base;
+    // a moving day can hold two legs (e.g. Stavanger→Bergen in a slot, then the night boat on as the day's move)
+    if (i === 0 || i === dir.days.length - 1 || bed !== prev)
+      moves(d).sort((a, b) => slotIdx(d, a) - slotIdx(d, b)).forEach(({ m, main }) => { if (!['tour', 'local', 'funicular'].includes(m.mode) && m.from !== m.to && (main || (beds.has(m.from) && beds.has(m.to)))) out.push({ d, m }) });
+    prev = bed;
+  });
+  return out;
+}
+// one soft tint per country, evenly spaced hues at equal lightness/chroma (oklch) so the colours sit together
+function countryTints(v) {
+  const cs = [...new Set(stays(v.directions.forward).map(s => v.cities[s.where]?.country).filter(c => c && !/台灣|臺灣/.test(c)))];
+  return Object.fromEntries(cs.map((c, i) => [c, Math.round(25 + i * 360 / cs.length) % 360]));
+}
+// every transport of a day: the city-to-city move plus local transport inside the slots
+function moves(d) {
+  const out = d.move ? [{ m: d.move, main: true }] : [];
+  (d.slots || []).forEach(s => { if (s.move && typeof s.move === 'object') out.push({ m: s.move, main: false, when: s.when }) });
+  return out;
+}
+
+/* ---------- home ---------- */
+function home() {
+  document.title = D.name;
+  const cards = D.variants.map(v => {
+    const s = stats(v), ph = D.photos[v.id];
+    return `<button class="card" data-v="${v.id}" aria-label="看${esc(v.title)}">` +
+      (ph ? `<img src="${ph.src}" alt="">` : '') +
+      `<div class="in"><span class="tag">路線 ${esc(v.id)}</span><h2>${esc(v.title)}</h2><p class="lead">${md(v.tagline)}</p>` +
+      `<div class="nums">${s.interests.map(i => `<span class="int"><b>${i.n}</b><small>${i.emoji} ${esc(i.label)}</small></span>`).join('')}` +
+      `<span><b>${s.countries}</b><small>🌍 國家</small></span><span><b>${s.moves}</b><small>🏨 換旅館</small></span>` +
+      `<span><b>${s.trains}</b><small>🚆 搭火車</small></span>${s.boats ? `<span><b>${s.boats}</b><small>⛴️ 搭船</small></span>` : ''}</div>` +
+      (s.budget ? `<p class="budget">💰 預估 <b>${ntd(s.budget)}</b><small>（${TIER[tier]}等級、一個人，含機票）</small></p>` : '') +
+      `<p class="fit"><strong>適合</strong>${md(v.fit)}</p><span class="go">看完整行程 →</span></div></button>`;
+  }).join('');
+  const rows = D.variants.map(v => { const s = stats(v), f = v.directions.forward;
+    return [`<a href="#${v.id}">${esc(v.title)}</a>`, s.countries, s.bases, s.moves, s.trains, s.interests.map(i => i.n).join('／') || '—', esc(f.label)] });
+  // dates the reader kept from a route page show here too (the subtitle's dates and night count follow)
+  const o = origDates(), md2 = iso => { const d = new Date(iso + 'T12:00:00'); return `${d.getMonth() + 1}/${d.getDate()}` };
+  let subtitle = D.subtitle || '';
+  if (DATES) subtitle = subtitle.replace(md2(o.start), md2(DATES.start)).replace(md2(o.end), md2(DATES.end))
+    .replace(/(\d+)\s*晚/, (m, n) => `${+n + dd(o.start, DATES.start) * -1 + dd(o.end, DATES.end)} 晚`).replace('示意日期', '你選的日期');
+  app.innerHTML = `<header style="display:grid;gap:6px"><h1>${esc(D.name)}</h1><p class="sub">${md(subtitle)}</p>` +
+    (DATES ? `<p class="sub"><strong>日期已改成 ${fd(DATES.start)} 出發 → ${fd(DATES.end)} 回到台灣</strong>（原本 ${fd(o.start)} → ${fd(o.end)}）　<button type="button" class="more" id="hreset">恢復原本日期</button>　<span class="note">點進其他路線時會照新日期重排</span></p>` : '') +
+    `<p class="legend">${md(D.defaults || '')}</p>${trToggle()}</header>` +
+    `<p class="note">依你的回答排了 ${D.variants.length} 個重點不同的版本，每個都有順遊與逆遊。點卡片看完整行程。</p>` +
+    `<div class="cards">${cards}</div>` +
+    `<section class="s"><h2>${D.variants.length} 個版本比一比</h2>${table(['路線', '國家', '住宿點', '換旅館', '搭火車', INTERESTS.map(i => i.label).join('／') || '你的興趣', '順遊進出'], rows)}` +
+    `<p class="note">${INTERESTS.length ? `${INTERESTS.map(i => i.label).join('、')}是你一開始說想看的類別，數字是順遊行程排到的地點數（同一地點可能同時算進兩類）。` : ''}搭火車含觀光火車與一日遊的火車段，算的是段數。</p></section>` + footer();
+  app.querySelectorAll('.card').forEach(b => b.onclick = () => { location.hash = b.dataset.v });
+  const hr = document.getElementById('hreset'); if (hr) hr.onclick = () => { DATES = null; saveDates(); D.variants.forEach((x, i) => applyDates(i)); home() };
+  bindTr(); scrollTo(0, 0);
+}
+function footer() {
+  const cr = Object.entries(D.photos).map(([k, p]) => `路線 ${esc(k)} 照片：${A(p.page, esc(p.title.replace(/^File:/, '')))}，${esc(p.artist)}，${esc(p.license)}`).join('｜');
+  return `<footer><p style="margin:0">${md(D.legend || '')}</p><p style="margin:0">查證日期 ${esc(D.checked)}｜底圖：Natural Earth（公共領域）｜地點座標：© OpenStreetMap contributors（ODbL）｜路線線條為示意｜外站翻譯由 Google 翻譯提供</p><p style="margin:0">${cr}</p></footer>`;
+}
+
+/* ---------- route view ---------- */
+let cur = { v: null, dir: 'forward' };
+// one version: no home cards, open the route page directly; a version without a reverse direction hides the 逆遊／並排 buttons
+const SINGLE = D.variants.length === 1, hasRev = v => !!v.directions.reverse;
+// sections after 節慶 start folded; the TOC or the 更多內容 button opens them
+// 通票 sits under the skeleton as a folded block (one line to open it)
+const SECS = [['s-sum', '總覽'], ['s-day', '每日地圖'], ['s-sk', '行程骨架'], ['s-pass', '通票'], ['s-tr', '交通'], ['s-prep', '行程準備清單'], ['s-fest', '節慶'], ['s-bud', '預算'],
+  ['s-dt', '一日遊', 1], ['s-pit', '地雷', 1], ['s-cor', '順遊參考', 1], ['s-pl', '景點地點', 1], ['s-tool', '實用工具', 1]];
+function routeView(id) {
+  if (!D.variants.some(x => x.id === id)) return SINGLE ? routeView(D.variants[0].id) : home();
+  ensureDates(id);
+  const v = D.variants.find(x => x.id === id);
+  cur.v = v; document.title = `${v.title}｜${D.name}`;
+  const ph = D.photos[v.id];
+  const more = SECS.filter(s => s[2]).map(s => s[1]).join('、');
+  app.innerHTML = (SINGLE ? '' : `<button class="back" id="back">← 回到所有版本</button>`) +
+    `<div class="banner">${ph ? `<img src="${ph.src}" alt="">` : ''}<div class="in">${SINGLE ? '' : `<span>路線 ${esc(v.id)}</span>`}<h1>${esc(v.title)}</h1><span>${md(v.tagline)}</span></div></div>` +
+    `<div class="bar">${hasRev(v) ? `<div class="seg" role="group" aria-label="方向"><button data-d="forward">順遊</button><button data-d="reverse">逆遊</button><button data-d="both">並排比較</button></div>` : ''}` +
+    `<span class="note" id="dirlabel"></span>${trToggle()}</div>` +
+    `<nav class="toc">${SECS.map(([a, t]) => `<a href="#${v.id}" data-sec="${a}">${t}</a>`).join('')}</nav>` +
+    SECS.map(([a, , m]) => `<section class="s" id="${a}"${m ? ' hidden' : ''}></section>` +
+      (a === 's-bud' ? `<button class="more" id="more" aria-expanded="false">更多內容：${more} ▾</button>` : '')).join('') + footer();
+  const bk = document.getElementById('back'); if (bk) bk.onclick = () => { location.hash = '' };
+  if (SINGLE) { const h = D.subtitle ? `<p class="sub" style="margin:0">${md(D.subtitle)}</p>` : '', l = D.defaults ? `<p class="legend">${md(D.defaults)}</p>` : '';
+    app.querySelector('.banner').insertAdjacentHTML('afterend', h + l) }
+  const moreBtn = document.getElementById('more');
+  moreBtn.onclick = () => { const open = moreBtn.getAttribute('aria-expanded') !== 'true';
+    SECS.filter(s => s[2]).forEach(([a]) => document.getElementById(a).hidden = !open);
+    moreBtn.setAttribute('aria-expanded', String(open)); moreBtn.textContent = open ? '收合更多內容 ▴' : `更多內容：${more} ▾` };
+  app.querySelectorAll('nav.toc a').forEach(a => a.onclick = e => { e.preventDefault(); const el = document.getElementById(a.dataset.sec);
+    el.hidden = false; el.querySelectorAll(':scope > details.fold').forEach(x => x.open = true); el.scrollIntoView({ behavior: 'smooth' }) });
+  app.querySelectorAll('.seg button').forEach(b => b.onclick = () => setDir(b.dataset.d));
+  bindTr(); fillStatic(v); setDir(cur.dir); scrollTo(0, 0);
+}
+function setDir(d) {
+  if (!hasRev(cur.v)) d = 'forward';
+  cur.dir = d;
+  try { localStorage.setItem('tripdir', d) } catch (e) {}
+  app.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.d === d)));
+  const v = cur.v, dirs = d === 'both' ? ['forward', 'reverse'] : [d], two = dirs.length > 1;
+  document.getElementById('dirlabel').innerHTML = dirs.map(k => esc(v.directions[k].label)).join('　vs　');
+  const colTitle = k => two ? `<p class="coltitle">${k === 'forward' ? '順遊' : '逆遊'}：${esc(v.directions[k].label)}</p>` : '';
+  const cols = fn => `<div class="cols${two ? ' two' : ''}">${dirs.map(k => `<div style="display:grid;gap:10px;min-width:0">${colTitle(k)}${fn(v.directions[k], k)}</div>`).join('')}</div>`;
+  sec('s-sum', '總覽', cols((x, k) => `<p style="margin:0">${md(x.summary)}</p><p class="why"><strong>這個方向的好處：</strong>${md(x.why_this_way)}</p>` +
+      `<p class="note">${fd(x.start_date)} 從台灣出發 → ${fd(x.end_date)} 回到台灣</p>` + routeMap(v, x, k)) +
+      `<p class="note">線條顏色用色盲友善的 Okabe–Ito 配色，每種交通也有不同的虛線樣式。</p>`);
+  sec('s-day', '每日地圖', `<p class="note">拖動滑桿，地圖會飛到那一天要去的地方${two ? '；左右兩張地圖一起動，左邊順遊、右邊逆遊' : ''}。點地圖上的點看介紹與連結。</p>` +
+      cols((x, k) => dayMapHTML(k)) + sliderHTML(Math.max(...dirs.map(k => v.directions[k].days.length))) + cols((x, k) => `<div class="daycard" id="dc-${k}"></div>`));
+  const tint = countryTints(v);
+  sec('s-sk', '行程骨架', dateBanner(v) + `<div class="cchips">${Object.entries(tint).map(([c, h]) => `<span style="--h:${h}">${flag(c)}${esc(c)}</span>`).join('')}</div>` +
+    cols(x => { const st = stays(x).filter(s => s.where !== 'plane'); return table(['日期', '住哪裡（晚）', '重點'], [[dctl('start'), '🛫 從台灣出發', '<span class="note">往前往後挪一天，或按 📅 直接選日期</span>'],
+      ...st.map(s => [`<span class="nw">${fd(s.from)}–${fd(s.out)}</span>`,
+      /night/.test(s.where) ? '夜船／夜車' : `${esc(city(v, s.where))}（${s.n}）`,
+      [...new Set(s.places)].map(p => placeLink(v, p)).join('、') || '—']), [dctl('end'), '🛬 回到台灣', '—']],
+      ['class="drow"', ...st.map(s => { const h = tint[v.cities[s.where]?.country]; return h == null ? '' : `class="ct" style="--h:${h}"` }), 'class="drow"']) }));
+  sec('s-tr', '交通 rundown（搬家的長途交通）', cols(x => table(['日期', '交通', '營運公司', '時間', '穩定度'], relocations(x).map(({ d: dd, m }) => { const mo = MODE[m.mode] || MODE.local;
+      return [`<span class="nw">${fd(dd.date)}</span>`, `${mo[0]} ${esc(nm(v, m.from))}→${esc(nm(v, m.to))}${m.note ? `<br><span class="note">${md(m.note)}</span>` : ''}`,
+        opLink(m.operator), `${esc(m.dep ? m.dep + '｜' : '')}${esc(m.dur || '')} ${esc(m.status || '')}${legShut(m, dd.date) ? `<br><span class="warn">⚠️ ${legShut(m, dd.date)}</span>` : ''}`, `<span class="nw">${opStab(m.operator)}</span>`] }))) +
+      `<p class="note">這裡只列換住宿點的長途交通；一日遊與市內的交通寫在每日地圖的當天行程裡。穩定度依官方準點率與近年罷工、停駛紀錄估算（🔴 的路段請看行程準備清單的 Plan B）：${md(D.shared._meta?.stability_rule || '🟢 穩定｜🟡 普通｜🔴 注意')}</p>` + opNotes(v, dirs));
+  sec('s-prep', '行程準備清單', cols(x => table(['什麼時候', '要做什麼', '難度', 'Plan B'], x.prep.map(p => [`<span class="nw">${fd(p.when)}</span>`,
+      md(p.item) + (p.rule ? `<br><span class="note">${md(p.rule)}</span>` : ''), esc(p.difficulty || '—'), md(p.planb || '—')]))));
+  sec('s-fest', '旅行期間的節慶與活動', festivals(v, dirs));
+  budgetSec(v, dirs, cols);
+  // 順遊 here means "stops along the way": the options are the same whichever direction you travel, so one table
+  sec('s-cor', '順遊參考（沿途加站或換交通方式，不影響主行程）', (v.corridors || []).length ? table(['走廊', '加幾天', '亮點', '交通'], v.corridors.map(c =>
+      [md(c.name), esc(c.extra_days), md(c.highlights), md(c.transport)])) +
+      `<p class="note">「順遊」是指順路多停一站，跟上面的順遊／逆遊方向無關：兩個方向都走得到，逆遊時把走廊倒過來走即可。</p>` : '<p class="note">這個版本沒有另外的順遊建議。</p>');
+  initRouteMaps();
+  initDayMaps(v, dirs);
+  bindDates();
+}
+function sec(id, title, html) { const el = document.getElementById(id); if (el) el.innerHTML = `<h2>${title}</h2>` + html }
+function opNotes(v, dirs) {
+  const ids = [...new Set(dirs.flatMap(k => relocations(v.directions[k]).map(x => x.m.operator)).filter(Boolean))];
+  const rows = ids.map(id => { const o = opInfo(id) || {}; return [opLink(id), `<span class="nw">${opStab(id)}</span>`, md(o.punctuality || '❓'), md(o.strikes || '—')] });
+  return `<details><summary class="note">各營運公司的準點率與罷工紀錄</summary>${table(['營運公司', '穩定度', '準點率', '近年罷工／停駛'], rows)}</details>`;
+}
+function festivals(v, dirs) {
+  const cities = new Set(Object.keys(v.cities));
+  const span = dirs.map(k => [v.directions[k].start_date, v.directions[k].end_date]);
+  const lo = span.map(s => s[0]).sort()[0], hi = span.map(s => s[1]).sort().slice(-1)[0];
+  const fest = (D.shared.festivals || []).filter(f => cities.has(f.city) && (!f.start || !f.end || (f.end >= lo && f.start <= hi)));
+  const inTown = (f, k) => { const st = stays(v.directions[k]).filter(s => s.where === f.city); return st.some(s => !f.start || (f.start <= s.to && (f.end || f.start) >= s.from)) };
+  const rows = fest.sort((a, b) => (a.start || '').localeCompare(b.start || '')).map(f => [`<span class="nw">${f.start ? fd(f.start) : '❓'}${f.end && f.end !== f.start ? '–' + fd(f.end) : ''}</span>`,
+    esc(city(v, f.city)), md(f.name) + ' ' + esc(f.status || ''), md(f.impact || ''), dirs.map(k => inTown(f, k) ? (k === 'forward' ? '順遊在當地' : '逆遊在當地') : '').filter(Boolean).join('、') || '—']);
+  const checks = Object.keys(v.cities).map(c => [esc(city(v, c)), md(D.shared.city_checks?.[c] || '❓')]);
+  return (rows.length ? table(['日期', '城市', '節慶／活動', '影響', '你會遇到嗎'], rows) : '<p class="note">這段期間沒有查到大型節慶。</p>') +
+    `<details><summary class="note">各城市查證結果</summary>${table(['城市', '結果'], checks)}</details>`;
+}
+// tour-platform searches; Klook and KKday carry europesolo's partner codes (same as its own links)
+function tourLinks(t) {
+  const zh = t.tour_kw_zh || t.tour_kw, en = t.tour_kw || t.tour_kw_zh; if (!zh) return '—';
+  const e = encodeURIComponent;
+  return `<span class="tours">${A(`https://affiliate.klook.com/redirect?aid=119894&aff_adid=1271480&k_site=${e(`https://www.klook.com/zh-TW/search/result/?query=${e(zh)}`)}`, 'Klook')}、` +
+    `${A(`https://www.kkday.com/zh-tw/product/productlist/${e(zh)}?keyword=${e(zh)}&currency=TWD&sort=prec&cid=24782`, 'KKday')}、` +
+    `${A(`https://www.getyourguide.com/s/?q=${e(en)}`, 'GetYourGuide')}</span>`;
+}
+function cardsBy(groups, v) { // [[title, countries[], items html[]]]
+  return `<div class="pcards">${groups.map(([t, cs, items]) => `<div class="pcard"><h3>${cs.map(flag).join('')}${esc(t)}</h3>${items.join('')}</div>`).join('')}</div>`;
+}
+function fillStatic(v) {
+  sec('s-dt', '一日遊', table(['從哪出發', '一日遊', '怎麼去', '跟團（europesolo 合作）', '備註'], (v.daytrips || []).map(t => [esc(city(v, t.base)), placeLink(v, t.place), md(t.how), tourLinks(t), md(t.note)])) +
+    `<p class="note">跟團連結是各平台用關鍵字搜尋的結果頁；Klook、KKday 走 europesolo 的合作連結。行程內容與取消規定以平台頁面為準。</p>`);
+  const pit = {}; (v.pitfalls || []).forEach(p => (pit[p.country] ||= []).push(p));
+  sec('s-pit', '地雷（依國家）', cardsBy(Object.entries(pit).map(([c, ps]) => [c, countryOf(v, c), ps.map(p =>
+    `<div class="it"><span>${md(p.item)}</span>${p.date ? `<span class="k">${md(p.date)}</span>` : ''}<span><strong>怎麼辦：</strong>${md(p.fix)}</span></div>`)]), v));
+  const inUse = new Set(Object.values(v.directions).flatMap(x => [...usedIn(x)]));
+  const byCity = {}; Object.entries(v.places).filter(([k, p]) => !p.cand || inUse.has(k)).forEach(([k, p]) => (byCity[p.city] ||= []).push([k, p]));
+  sec('s-pl', '景點地點（點名稱開 Google 地圖）', `<div class="idx">${Object.entries(byCity).map(([c, ps]) => `<div><h3>${esc(city(v, c))}</h3><ul>${ps.map(([k, p]) =>
+    `<li>${A(gmaps(p), esc(p.label))}${p.book ? `｜${A(p.book, '本站推薦訂票')}` : ''}${p.url ? `｜${A(p.url, '官網')}` : ''} <span class="note">${esc(p.orig && p.orig !== p.label ? p.orig + '・' : '')}${esc(p.type)}</span></li>`).join('')}</ul></div>`).join('')}</div>`);
+  sec('s-tool', '實用工具', table(['用途', '推薦', '其他'], (D.shared.tools || []).map(t => [esc(t.use), md(t.site), md(t.other || '—')])));
+  const labels = Object.values(v.cities).map(c => c.label.split('（')[0]);
+  const seen = new Set(), groups = new Map();
+  const order = stays(v.directions.forward).map(s => city(v, s.where).split('（')[0]).filter(c => !/夜/.test(c));
+  // one card per city ("卑爾根／峽灣" joins 卑爾根); country-wide passes get their own card
+  [...(v.passes || []), ...(D.shared.passes || []).filter(p => labels.some(c => (p.scope || '').includes(c)) || /挪威|瑞典|丹麥|芬蘭|北歐|歐洲|波羅的海|跨國|Interrail|Eurail|全/.test(p.scope || ''))]
+    .forEach(p => { if (seen.has(p.name)) return; seen.add(p.name); const sc = p.scope || '其他'; const k = order.find(c => sc.startsWith(c)) || sc;
+      if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p) });
+  const rank = k => { const i = order.findIndex(c => k.includes(c)); return i < 0 ? 99 : i };
+  // three tiers: 歐洲 (multi-country), 國家 (one country), 城市 (one city and its surroundings); each tier folds on its own
+  const countries = Object.keys(FLAG).filter(c => c !== 'EU');
+  const tierOf = k => /Interrail|Eurail|全歐|歐洲|跨國|北歐|波羅的海/i.test(k) || countryOf(v, k).length > 1 ? 0
+    : (countries.some(c => k.includes(c)) && !order.some(c => k.startsWith(c))) || /全國|全境|峽灣|縮影/.test(k) && !order.some(c => k.startsWith(c)) ? 1 : 2;
+  const card = ([k, ps]) => [k, countryOf(v, k), ps.map(p =>
+    `<div class="it"><strong>${md(p.name)}</strong>${p.scope && p.scope !== k ? `<span class="k">範圍：${esc(p.scope)}</span>` : ''}<span>${md(p.covers)}</span><span class="k">價格：${md(p.price || '❓')}</span><span class="k">${md(p.fit)}</span></div>`)];
+  const tiers = [['🇪🇺 歐洲（跨國）', '跨好幾國的鐵路通票'], ['國家', '一個國家內通用的交通或景點套票'], ['城市', '單一城市與近郊的景點卡、交通日票']].map(([t, n], i) => {
+    const gs = [...groups.entries()].filter(([k]) => tierOf(k) === i).sort((a, b) => rank(a[0]) - rank(b[0]));
+    const cnt = gs.reduce((s, g) => s + g[1].length, 0);
+    return cnt ? `<details class="tier" open><summary>${i === 0 ? flag('EU') + '歐洲（跨國）' : t}<span class="note">${cnt} 張｜${n}</span></summary>${cardsBy(gs.map(card), v)}</details>` : '';
+  }).join('');
+  const total = groups.size && [...groups.values()].reduce((s, g) => s + g.length, 0);
+  sec('s-pass', '通票參考', `<details class="fold"><summary>🎫 這條路線可用的通票 ${total} 張（歐洲／國家／城市三層），點這裡展開</summary>` +
+    `<p class="note">僅供參考，購買前請看官網；每一層都可以點標題收合。</p>${tiers}</details>`);
+}
+
+/* ---------- maps ---------- */
+const P = lonlat => [(lonlat[0] - D.proj.x0) * D.proj.k * 100, (D.proj.y1 - lonlat[1]) * 100];
+// city-to-city legs (moving days only). Legs that share the same two cities (there and back, or twice the same way)
+// get a bend each, so they show as separate arcs instead of one line drawn on top of another.
+function routeLegs(v, dir) {
+  const legs = relocations(dir).map(({ d, m }) => ({ m: m.mode, from: m.from, to: m.to, a: D.coords[`c:${m.from}`], b: D.coords[`c:${m.to}`], date: d.date })).filter(l => l.a && l.b);
+  const groups = {};
+  legs.forEach(l => (groups[[l.from, l.to].sort().join('|')] ||= []).push(l));
+  Object.values(groups).forEach(g => g.forEach((l, i) => {
+    const sign = l.from < l.to ? 1 : -1;            // same canonical side for both directions, so ± really splits them
+    l.bend = g.length > 1 ? (i - (g.length - 1) / 2) * .36 * sign : l.m === 'flight' ? .2 : 0;
+  }));
+  return legs;
+}
+function bbox(pts, pad = 1.35, minw = W0 / 10) {
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  let w = Math.max(Math.max(...xs) - Math.min(...xs), (Math.max(...ys) - Math.min(...ys)) * W0 / H0) * pad; w = Math.min(W0, Math.max(w, minw));
+  const h = w * H0 / W0; let x = (Math.min(...xs) + Math.max(...xs)) / 2 - w / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2 - h / 2;
+  x = Math.min(Math.max(x, 0), Math.max(0, W0 - w)); y = Math.min(Math.max(y, 0), Math.max(0, H0 - h));
+  return { x, y, w, h };
+}
+function legPath(l, a = P(l.a), b = P(l.b)) {
+  const [x1, y1] = a, [x2, y2] = b;
+  if (l.bend) { const mx = (x1 + x2) / 2 - (y2 - y1) * l.bend, my = (y1 + y2) / 2 + (x2 - x1) * l.bend; return `M${x1},${y1}Q${mx},${my} ${x2},${y2}` }
+  return `M${x1},${y1}L${x2},${y2}`;
+}
+// overview map: one numbered badge per stay. A city you come back to keeps its first badge on the spot and gets
+// the next one right beside it; each leg ends on the badge of that visit. Drawn in initRouteMaps, after the
+// rendered size is known, because badge size and spacing are in screen pixels.
+const RM = {};
+function routeMap(v, dir, k) {
+  const legs = routeLegs(v, dir), st = stays(dir).filter(s => D.coords[`c:${s.where}`]);
+  const pts = st.map(s => P(D.coords[`c:${s.where}`])); if (!pts.length) return '';
+  const b = bbox(pts, 1.25), seen = {};
+  const visits = st.map((s, i) => ({ i, cid: s.where, from: s.from, out: s.out, n: s.n, nth: (seen[s.where] = (seen[s.where] ?? -1) + 1), xy: P(D.coords[`c:${s.where}`]) }));
+  // which visit a leg starts from / arrives at: the stay around that date, else the nearest one in time
+  const pick = (cid, date, arriving) => { const vs = visits.filter(x => x.cid === cid); if (!vs.length) return null;
+    return (arriving ? vs.find(x => x.from >= date) : [...vs].reverse().find(x => x.from <= date)) || vs.reduce((a, c) => Math.abs(new Date(c.from) - new Date(date)) < Math.abs(new Date(a.from) - new Date(date)) ? c : a) };
+  legs.forEach(l => { l.va = pick(l.from, l.date, false); l.vb = pick(l.to, l.date, true) });
+  RM[k] = { v, legs, visits };
+  const used = [...new Set(legs.map(l => l.m))];
+  return `<div class="mapbox"><svg viewBox="${b.x} ${b.y} ${b.w} ${b.h}" data-route="${k}" role="img" aria-label="路線圖">${BASEMAP}<g class="rml"></g><g class="rmv"></g>` +
+    `</svg></div><div class="mkey">${used.map(m => `<span><i style="border-color:var(${MODE[m][2]});border-top-style:${MODE[m][3] ? 'dashed' : 'solid'}"></i>${MODE[m][0]} ${MODE[m][1]}</span>`).join('')}</div>`;
+}
+function initRouteMaps() {
+  document.querySelectorAll('svg[data-route]').forEach(svg => {
+    const md0 = RM[svg.dataset.route]; if (!md0) return;
+    const { v, legs, visits } = md0;
+    const s = svg.viewBox.baseVal.width / (svg.getBoundingClientRect().width || 800), r = 9 * s;
+    const at = x => x ? [x.xy[0] + x.nth * (2 * r + 3 * s), x.xy[1]] : null;   // later visits sit to the right of the first badge
+    svg.querySelector('.rml').innerHTML = legs.map(l => { const mo = MODE[l.m] || MODE.train;
+      return `<path class="rt" d="${legPath(l, at(l.va) || P(l.a), at(l.vb) || P(l.b))}" style="stroke:var(${mo[2]});stroke-width:3.2" stroke-dasharray="${mo[3]}"/>` }).join('');
+    const byCity = {}; visits.forEach(x => (byCity[x.cid] ||= []).push(x));
+    svg.querySelector('.rmv').innerHTML = visits.map(x => { const [cx, cy] = at(x);
+      return `<circle class="base" cx="${cx}" cy="${cy}" r="${r}"/><text x="${cx}" y="${cy + 3.5 * s}" text-anchor="middle" font-size="${10 * s}" fill="var(--panel)" style="font-weight:700">${x.i + 1}</text>` }).join('') +
+      // cities you only pass through (change trains or boats, no night there): a small ring, so the legs still meet something
+      [...new Set(legs.flatMap(l => [!l.va && l.from, !l.vb && l.to]).filter(Boolean))].map(c => { const [x, y] = P(D.coords[`c:${c}`]);
+        return `<circle cx="${x}" cy="${y}" r="${4.5 * s}" fill="var(--panel)" stroke="var(--fg)" stroke-width="2" vector-effect="non-scaling-stroke"/><text class="lbl" x="${x + 8 * s}" y="${y + 4 * s}" font-size="${11 * s}">${esc(city(v, c))}（途經）</text>` }).join('') +
+      Object.values(byCity).map(vs => { const last = at(vs[vs.length - 1]);
+        return `<text class="lbl b" x="${last[0] + 12 * s}" y="${last[1] - 6 * s}" font-size="${12.5 * s}">${esc(city(v, vs[0].cid))}（${vs.map(x => x.n).join('＋')}）</text>` }).join('');
+  });
+}
+
+/* day maps: one per direction shown, all driven by one slider */
+const dayMapHTML = k => `<div class="mapbox"><svg id="dm-${k}" viewBox="0 0 ${W0} ${H0}" role="img" aria-label="每日地圖">${BASEMAP}<g class="dmr"></g><g class="dmp"></g></svg>` +
+  `<div class="zoom"><button data-z=".6" aria-label="放大">＋</button><button data-z="1.667" aria-label="縮小">－</button></div><div class="pop" hidden></div></div>`;
+const sliderHTML = n => `<div class="slider"><input type="range" id="drange" min="0" max="${n - 1}" value="0" aria-label="選擇日期">` +
+  `<div class="sbtn"><button id="dprev">← 前一天</button><button id="dnext">後一天 →</button><span class="note" id="dpos"></span></div></div>`;
+// where a place or city is, for search links (the OSM query text)
+const q = (v, id) => (v.places[id] || v.cities[id] || D.extraCities[id] || {}).query || nm(v, id);
+function moveLine(v, m, slot) {
+  const mo = MODE[m.mode] || MODE.local, dest = m.from === m.to && slot?.places?.length ? slot.places[0] : m.to;
+  const route = m.from === m.to && dest === m.to ? `${esc(nm(v, m.from))}出發` : `${esc(nm(v, m.from))}→${esc(nm(v, dest))}`;
+  let who = opInfo(m.operator) ? opLink(m.operator) : '';
+  if (!who && m.mode === 'flight') who = A(`https://www.google.com/travel/flights?q=${encodeURIComponent(`Flights from ${q(v, m.from)} to ${q(v, m.to)}`)}`, 'Google 航班比價');
+  if (!who) who = A(`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(q(v, m.from))}&destination=${encodeURIComponent(q(v, dest))}&travelmode=transit`, 'Google 地圖大眾運輸');
+  return `${mo[0]} ${route}｜${who} ${esc(m.dep || '')} ${esc(m.dur || '')} ${esc(m.status || '')}`;
+}
+// one compact line of pool facts for the day's sights: hours, crowd, time needed, price
+function pinfo(v, d) {
+  const xs = (d.places || []).map(k => [k, v.places[k]]).filter(([, p]) => p?.pool);
+  if (!xs.length) return '';
+  return `<details class="pinfo"><summary class="note">這天景點的開放時間、人潮、停留時間、票價</summary><ul>${xs.map(([k, p]) => { const o = p.pool, tw = twdOf(o.price);
+    return `<li><b>${esc(p.label)}</b>：${esc(o.open?.hours || '時間 ❓')}${o.crowd?.level ? `｜人潮 ${'●'.repeat(o.crowd.level)}${'○'.repeat(3 - o.crowd.level)}${o.crowd.peak ? `（尖峰 ${esc(o.crowd.peak)}）` : ''}` : ''}` +
+      `${o.dur_h ? `｜約 ${o.dur_h} 小時` : ''}｜${tw == null ? '票價 ❓' : tw === 0 ? '免費' : `約 NT$ ${Math.round(tw / 10) * 10}`}${o.crowd?.book && o.crowd.book !== '現場' ? `｜${esc(o.crowd.book)}` : ''}` +
+      `${o.open?.closures_2027 ? `｜${esc(o.open.closures_2027)}` : ''}${o.open?.status ? ` ${esc(String(o.open.status).slice(0, 2))}` : ''}</li>` }).join('')}</ul></details>`;
+}
+// renovation / special closures the pool research found (e.g. a church shut until 2028), shown whatever the date
+function closeNote(v, d) {
+  // only the big ones here (closed all summer, renovation, suspended); holiday-hour notes stay in the details line
+  const xs = (d.places || []).map(k => v.places[k]).filter(p => { const o = p?.pool?.open; return o && ((Array.isArray(o.season) && !o.season.length) || /整修|重開|關閉中|訴訟|停駛|暫停/.test(o.closures_2027 || '')) });
+  return xs.length ? `<p class="p warn">⚠️ ${xs.map(p => `${esc(p.label)}：${md(String(p.pool.open.closures_2027 || '這段期間沒開'))}`).join('；')}</p>` : '';
+}
+// a leg that does not run on that date (season or weekday), from pool/legs.json
+function legShut(m, iso) {
+  const L = legOf(m); if (!L || !iso) return null;
+  const md5 = iso.slice(5);
+  if (Array.isArray(L.season) && L.season.length && !L.season.some(r => md5 >= r[0] && md5 <= r[1])) return '這天不在營運季節，要換交通方式';
+  const x = (L.disruptions || []).find(r => md5 >= r.from && md5 <= r.to);   // dated works / closures (e.g. Oslo S shut in summer 2027)
+  return x ? (x.src ? md(`[${x.text}](${x.src})`) : esc(x.text)) : null;
+}
+function dayCard(v, d) {
+  let h = `<b>${fd(d.date)}　${esc(city(v, d.base))}</b>` +
+    (d.fixed ? `<p class="p">📌 固定行程：這天不排景點，改日期時也不會移動</p>` : '') +
+    (d._auto ? `<p class="p">✨ 調整日期後從候補景點自動加排（依你的興趣與熱門度，已確認這天有開）</p>` : '') +
+    (d._wk ? `<p class="p">🔸 日期改過：這天原本是 ${fd(d._wk)}，下面寫的星期幾、開放日與班次要重新確認。</p>` : '') +
+    (d._shut ? `<p class="p warn">⚠️ ${d._shut.map(x => `${esc(nm(v, x.p))}：${esc(x.why)}`).join('；')}${d._alt?.length ? `。這天可改去：${d._alt.map(k => placeLink(v, k)).join('、')}` : ''}</p>` : '') +
+    closeNote(v, d) + pinfo(v, d);
+  if (d.slots?.length) return h + `<div class="slots">${d.slots.map(s => {
+    const lines = [];
+    const m = s.move === 'day' ? d.move : s.move; if (m && typeof m === 'object') { lines.push(moveLine(v, m, s)); const w = legShut(m, d.date); if (w) lines.push(`<span class="warn">⚠️ ${w}</span>`) }
+    (s.places || []).forEach(p => lines.push('📍 ' + placeLine(v, p)));
+    return `<div class="slot"><span class="when">${esc(s.when)}</span><div><p>${md(s.text)}</p>${lines.length ? `<ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul>` : ''}</div></div>` }).join('')}</div>`;
+  return h + `<p class="p">${md(d.text)}</p>` + (d.move ? `<p class="p">${moveLine(v, d.move)}</p>` : '') +
+    ((d.places || []).length ? `<p class="p">📍 ${d.places.map(k => placeLink(v, k)).join('、')}</p>` : '');
+}
+let maps = [];
+function initDayMaps(v, dirs) {
+  maps = dirs.map(k => makeDayMap(v, v.directions[k], k));
+  const n = Math.max(...dirs.map(k => v.directions[k].days.length)); let day = 0;
+  const go = i => { day = Math.max(0, Math.min(n - 1, i)); document.getElementById('drange').value = day;
+    document.getElementById('dpos').textContent = `第 ${day + 1} / ${n} 天`; maps.forEach(m => m.go(day)) };
+  document.getElementById('drange').oninput = e => go(+e.target.value);
+  document.getElementById('dprev').onclick = () => go(day - 1);
+  document.getElementById('dnext').onclick = () => go(day + 1);
+  window.onresize = () => { maps.forEach(m => m.draw()); initRouteMaps() };
+  go(0);
+}
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function makeDayMap(v, dir, k) {
+  const svg = document.getElementById(`dm-${k}`), box = svg.parentElement, g = svg.querySelector('.dmp'), pop = box.querySelector('.pop'), card = document.getElementById(`dc-${k}`);
+  svg.querySelector('.dmr').innerHTML = routeLegs(v, dir).map(l => { const mo = MODE[l.m] || MODE.train; return `<path class="rt dim" data-date="${l.date}" d="${legPath(l)}" style="stroke:var(${mo[2]});stroke-width:2.6" stroke-dasharray="${mo[3]}"/>` }).join('');
+  const inDir = usedIn(dir), pl = Object.entries(v.places).filter(([p, o]) => D.coords[`p:${v.id}:${p}`] && (!o.cand || inDir.has(p)));
+  const cityIds = [...new Set(stays(dir).map(s => s.where))].filter(c => D.coords[`c:${c}`]);
+  g.innerHTML = cityIds.map(c => { const [x, y] = P(D.coords[`c:${c}`]); return `<rect class="base" data-c="${c}" x="${x}" y="${y}" width="1" height="1"/><text class="lbl b" data-cl="${c}" x="${x}" y="${y}">${esc(city(v, c))}</text>` }).join('') +
+    pl.map(([p, o]) => { const [x, y] = P(D.coords[`p:${v.id}:${p}`]); return `<circle class="pt" data-p="${p}" cx="${x}" cy="${y}" r="1"/><text class="lbl" data-pl="${p}" x="${x}" y="${y}" style="display:none">${esc(o.label)}</text>` }).join('');
+  let vb = { x: 0, y: 0, w: W0, h: H0 }, day = 0, anim = 0;
+  const cR = [...g.querySelectorAll('rect[data-c]')], cT = [...g.querySelectorAll('text[data-cl]')], pC = [...g.querySelectorAll('circle[data-p]')], pT = [...g.querySelectorAll('text[data-pl]')];
+  function draw() {
+    svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+    const s = vb.w / (svg.getBoundingClientRect().width || 800), d = dir.days[day], on = new Set(d?.places || []);
+    cR.forEach(r => { const [x, y] = P(D.coords[`c:${r.dataset.c}`]); const z = 11 * s; r.setAttribute('x', x - z / 2); r.setAttribute('y', y - z / 2); r.setAttribute('width', z); r.setAttribute('height', z) });
+    cT.forEach(t => { const [x, y] = P(D.coords[`c:${t.dataset.cl}`]); t.setAttribute('x', x + 9 * s); t.setAttribute('y', y - 7 * s); t.setAttribute('font-size', 12.5 * s) });
+    pC.forEach(c => { c.setAttribute('r', (on.has(c.dataset.p) ? 7 : 4.5) * s); c.classList.toggle('on', on.has(c.dataset.p)) });
+    pT.forEach(t => { const p = t.dataset.pl, [x, y] = P(D.coords[`p:${v.id}:${p}`]); t.setAttribute('x', x + 9 * s); t.setAttribute('y', y + 4 * s); t.setAttribute('font-size', 12 * s); t.style.display = on.has(p) ? '' : 'none' });
+  }
+  // fly: ease between views and pull back a little on long jumps, so the move reads as travel
+  function flyTo(to) {
+    cancelAnimationFrame(anim);
+    if (calm.matches) { vb = to; return draw() }
+    const from = { ...vb }, t0 = performance.now(), T = 750;
+    const dist = Math.hypot(to.x + to.w / 2 - from.x - from.w / 2, to.y + to.h / 2 - from.y - from.h / 2) / W0;
+    const bump = Math.min(.9, dist * 2.5);
+    const step = now => {
+      const t = Math.min(1, (now - t0) / T), e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      const w = Math.min(W0, (from.w + (to.w - from.w) * e) * (1 + bump * Math.sin(Math.PI * t))), h = w * H0 / W0;
+      const cx = from.x + from.w / 2 + (to.x + to.w / 2 - from.x - from.w / 2) * e, cy = from.y + from.h / 2 + (to.y + to.h / 2 - from.y - from.h / 2) * e;
+      vb = { x: cx - w / 2, y: cy - h / 2, w, h }; draw();
+      if (t < 1) anim = requestAnimationFrame(step);
+    };
+    anim = requestAnimationFrame(step);
+  }
+  function go(i) {
+    day = Math.min(dir.days.length - 1, i); const d = dir.days[day];
+    const pts = (d.places || []).map(p => D.coords[`p:${v.id}:${p}`]).filter(Boolean);
+    const base = D.coords[`c:${d.base}`]; if (base) pts.push(base);
+    moves(d).forEach(({ m }) => [m.from, m.to].forEach(c => D.coords[`c:${c}`] && pts.push(D.coords[`c:${c}`])));
+    card.innerHTML = dayCard(v, d); pop.hidden = true;
+    svg.querySelectorAll('.dmr path').forEach(p => p.classList.toggle('dim', p.dataset.date !== d.date));
+    flyTo(pts.length ? bbox(pts.map(P), 1.6, W0 / 28) : { x: 0, y: 0, w: W0, h: H0 });
+  }
+  box.querySelectorAll('.zoom button').forEach(b => b.onclick = () => { const f = +b.dataset.z, cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2;
+    const w = Math.min(W0, Math.max(W0 / 60, vb.w * f)), h = w * H0 / W0; flyTo({ x: cx - w / 2, y: cy - h / 2, w, h }) });
+  g.onclick = e => { const p = e.target.dataset?.p; if (!p) return; const o = v.places[p];
+    pop.innerHTML = `<b>${esc(o.label)}</b><span class="note">${esc(o.orig && o.orig !== o.label ? o.orig + '｜' : '')}${esc(city(v, o.city))}｜${esc(o.type)}</span>${o.note ? `<span>${md(o.note)}</span>` : ''}` +
+      `<span>${A(gmaps(o), 'Google 地圖')}${o.url ? '　' + A(o.url, '官網') : ''}</span>`;
+    pop.hidden = false };
+  let drag = null;
+  svg.addEventListener('pointerdown', e => { if (e.target.dataset?.p) return; cancelAnimationFrame(anim); drag = { sx: e.clientX, sy: e.clientY, x: vb.x, y: vb.y }; svg.setPointerCapture(e.pointerId) });
+  svg.addEventListener('pointermove', e => { if (!drag) return; const r = svg.getBoundingClientRect(); vb.x = drag.x - (e.clientX - drag.sx) * vb.w / r.width; vb.y = drag.y - (e.clientY - drag.sy) * vb.h / r.height; draw() });
+  svg.addEventListener('pointerup', () => drag = null);
+  return { go, draw };
+}
+
+/* ---------- routing ---------- */
+try { const d = localStorage.getItem('tripdir'); if (d) cur.dir = d } catch (e) {}
+function route() { const h = location.hash.slice(1); if (SINGLE) routeView(D.variants[0].id); else if (h && D.variants.some(v => v.id === h)) routeView(h); else home() }
+addEventListener('hashchange', route);
+route();
+
+</script>

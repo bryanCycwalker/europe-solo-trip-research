@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.bak
+.DS_Store
+Thumbs.db
+# trip outputs people may generate inside the repo while testing
+*_site.html
+*.ics
+photos/
+pool/
+
+# Claude Code session files created when testing in this folder
+.claude/
