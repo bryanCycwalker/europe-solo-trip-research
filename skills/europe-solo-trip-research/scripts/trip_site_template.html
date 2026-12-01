@@ -509,7 +509,7 @@ function dateBanner(v) {
 
 /* ---------- budget estimate (from pool/budget.json, pool/legs.json and the places' prices), one person, TWD ---------- */
 const TIER = { save: '省錢', mid: '中等', comfort: '舒適' };
-let tier = 'mid'; try { tier = localStorage.getItem('tier') || 'mid' } catch (e) {}
+let tier = TIER[D.tier] ? D.tier : 'mid'; try { tier = localStorage.getItem('tier') || tier } catch (e) {}   // D.tier = the reader's money answer (site.json "tier")
 const rng = x => Array.isArray(x) ? [+x[0], +(x[1] ?? x[0])] : (x == null || isNaN(+x) ? null : [+x, +x]);
 const twdOf = pr => { if (!pr) return null; const fx = POOL.budget?.fx?.[pr.cur]; if (pr.adult != null && fx) return pr.adult * fx; return pr.twd ?? (pr.adult === 0 ? 0 : null) };
 const legOf = m => (POOL.legs || []).find(l => l.from === m.from && l.to === m.to && l.mode === m.mode) || (POOL.legs || []).find(l => l.from === m.from && l.to === m.to);
@@ -538,8 +538,10 @@ function budget(v, dir, t = tier) {
   const tot = CATS.reduce((a, c) => [a[0] + cats[c].lo, a[1] + cats[c].hi], [0, 0]);
   return { cats, tot, miss: CATS.reduce((a, c) => a + cats[c].miss.length, 0) };
 }
-const HOW = { 機票: '台灣來回經濟艙（A 城進、B 城出），提早 6–9 個月訂', 住宿: '各城市 7 月每晚價格 × 晚數', 交通: '城際交通（含夜船艙房）＋每天的市內交通',
-  門票: '排進行程的景點票價加總（沒用通票）', 體驗: '觀光火車、峽灣船、一日遊景點', 伙食: '各城市每日餐費 × 天數', 紀念品: '每天預設額度，可自行調整', 雜支: 'eSIM、寄物、洗衣等' };
+// B.season (e.g. "5 月") and B.basis (how the numbers were estimated) come from pool/budget.json, so no trip's month is hard-coded here
+const HOW = () => { const m = POOL.budget?.season || '旅行月份';
+  return { 機票: '台灣來回經濟艙（A 城進、B 城出），提早 6–9 個月訂', 住宿: `各城市${m}每晚價格 × 晚數`, 交通: '城際交通＋每天的市內交通',
+    門票: '排進行程的景點票價加總（沒用通票）', 體驗: '觀光火車、渡輪、一日遊景點', 伙食: '各城市每日餐費 × 天數', 紀念品: '每天預設額度，可自行調整', 雜支: 'eSIM、寄物、洗衣等' } };
 const tierSeg = () => `<div class="seg" role="group" aria-label="預算等級">${Object.entries(TIER).map(([k, n]) => `<button type="button" data-tier="${k}" aria-pressed="${k === tier}">${n}</button>`).join('')}</div>`;
 function budgetSec(v, dirs, cols) {
   const B = POOL.budget || {};
@@ -547,10 +549,10 @@ function budgetSec(v, dirs, cols) {
   sec('s-bud', '預算估算（一個人）', `<div class="bar">${tierSeg()}<span class="note">${esc(B.tiers?.[tier] || '')}</span></div>` +
     cols(x => { const r = budget(v, x);
       return table(['類別', '估計金額', '怎麼算'], [...CATS.map(c => { const k = r.cats[c];
-        return [c, k.n ? ntd([k.lo, k.hi]) + (k.miss.length ? ` <span class="note">＋${k.miss.length} 項未知</span>` : '') : '❓', `<span class="note">${HOW[c]}${k.miss.length ? `；缺：${esc(k.miss.slice(0, 4).join('、'))}${k.miss.length > 4 ? '…' : ''}` : ''}</span>`] }),
+        return [c, k.n ? ntd([k.lo, k.hi]) + (k.miss.length ? ` <span class="note">＋${k.miss.length} 項未知</span>` : '') : '❓', `<span class="note">${HOW()[c]}${k.miss.length ? `；缺：${esc(k.miss.slice(0, 4).join('、'))}${k.miss.length > 4 ? '…' : ''}` : ''}</span>`] }),
         ['<strong>合計</strong>', `<strong>${ntd(r.tot)}</strong>`, `<span class="note">${r.miss ? `另有 ${r.miss} 項查不到價格，沒算進去` : '全部項目都有估價'}</span>`]],
         [...CATS.map(() => ''), 'hl']) }) +
-    `<p class="note">全部是估計範圍，用 2026 年價格加 7 月旺季推估 🔸；匯率 ${B.fx ? Object.entries(B.fx).filter(([k]) => /^[A-Z]{3}$/.test(k)).map(([k, x]) => `1 ${k}≈${x}`).join('、') : '❓'}（${esc(B.fx?.date || '日期 ❓')}）。改日期、換等級會即時重算；票價開賣後以官網為準。</p>`);
+    `<p class="note">全部是估計範圍，${esc(B.basis || '用 2026 年價格推估')} 🔸；匯率 ${B.fx ? Object.entries(B.fx).filter(([k]) => /^[A-Z]{3}$/.test(k)).map(([k, x]) => `1 ${k}≈${x}`).join('、') : '❓'}（${esc(B.fx?.date || '日期 ❓')}）。改日期、換等級會即時重算；票價開賣後以官網為準。</p>`);
   app.querySelectorAll('[data-tier]').forEach(b => b.onclick = () => { tier = b.dataset.tier; try { localStorage.setItem('tier', tier) } catch (e) {} rerender() });
 }
 
@@ -756,6 +758,17 @@ function fillStatic(v) {
 const P = lonlat => [(lonlat[0] - D.proj.x0) * D.proj.k * 100, (D.proj.y1 - lonlat[1]) * 100];
 // city-to-city legs (moving days only). Legs that share the same two cities (there and back, or twice the same way)
 // get a bend each, so they show as separate arcs instead of one line drawn on top of another.
+// day trips: on a day that doesn't move house, the places outside the base city, joined base → places in visit order
+const DAYTRIP_DASH = '1 5';
+function dayTripLines(v, dir) {
+  return dir.days.flatMap(d => {
+    if (d.move && d.move.from !== d.move.to && d.move.mode !== 'flight') return [];
+    const base = d.sleep && !/night|plane/.test(d.sleep) ? d.sleep : d.base, b = D.coords[`c:${base}`]; if (!b) return [];
+    const away = [...new Set(d.places || [])].filter(p => v.places[p] && v.places[p].city !== base).map(p => D.coords[`p:${v.id}:${p}`]).filter(Boolean);
+    return away.length ? [{ date: d.date, pts: [b, ...away] }] : [];
+  });
+}
+const tripPath = t => t.pts.map((c, i) => { const [x, y] = P(c); return `${i ? 'L' : 'M'}${x} ${y}` }).join(' ');
 function routeLegs(v, dir) {
   const legs = relocations(dir).map(({ d, m }) => ({ m: m.mode, from: m.from, to: m.to, a: D.coords[`c:${m.from}`], b: D.coords[`c:${m.to}`], date: d.date })).filter(l => l.a && l.b);
   const groups = {};
@@ -791,18 +804,21 @@ function routeMap(v, dir, k) {
   const pick = (cid, date, arriving) => { const vs = visits.filter(x => x.cid === cid); if (!vs.length) return null;
     return (arriving ? vs.find(x => x.from >= date) : [...vs].reverse().find(x => x.from <= date)) || vs.reduce((a, c) => Math.abs(new Date(c.from) - new Date(date)) < Math.abs(new Date(a.from) - new Date(date)) ? c : a) };
   legs.forEach(l => { l.va = pick(l.from, l.date, false); l.vb = pick(l.to, l.date, true) });
-  RM[k] = { v, legs, visits };
+  const trips = dayTripLines(v, dir);
+  RM[k] = { v, legs, visits, trips };
   const used = [...new Set(legs.map(l => l.m))];
+  const tripKey = trips.length ? `<span><i style="border-color:var(--m-tour);border-top-style:dotted"></i>🥾 一日遊</span>` : '';
   return `<div class="mapbox"><svg viewBox="${b.x} ${b.y} ${b.w} ${b.h}" data-route="${k}" role="img" aria-label="路線圖">${BASEMAP}<g class="rml"></g><g class="rmv"></g>` +
-    `</svg></div><div class="mkey">${used.map(m => `<span><i style="border-color:var(${MODE[m][2]});border-top-style:${MODE[m][3] ? 'dashed' : 'solid'}"></i>${MODE[m][0]} ${MODE[m][1]}</span>`).join('')}</div>`;
+    `</svg></div><div class="mkey">${used.map(m => `<span><i style="border-color:var(${MODE[m][2]});border-top-style:${MODE[m][3] ? 'dashed' : 'solid'}"></i>${MODE[m][0]} ${MODE[m][1]}</span>`).join('')}${tripKey}</div>`;
 }
 function initRouteMaps() {
   document.querySelectorAll('svg[data-route]').forEach(svg => {
     const md0 = RM[svg.dataset.route]; if (!md0) return;
-    const { v, legs, visits } = md0;
+    const { v, legs, visits, trips } = md0;
     const s = svg.viewBox.baseVal.width / (svg.getBoundingClientRect().width || 800), r = 9 * s;
     const at = x => x ? [x.xy[0] + x.nth * (2 * r + 3 * s), x.xy[1]] : null;   // later visits sit to the right of the first badge
-    svg.querySelector('.rml').innerHTML = legs.map(l => { const mo = MODE[l.m] || MODE.train;
+    svg.querySelector('.rml').innerHTML = (trips || []).map(t => `<path class="rt" d="${tripPath(t)}" style="stroke:var(--m-tour);stroke-width:2.4" stroke-dasharray="${DAYTRIP_DASH}"/>` +
+      t.pts.slice(1).map(c => { const [x, y] = P(c); return `<circle cx="${x}" cy="${y}" r="${3.2 * s}" fill="var(--panel)" stroke="var(--m-tour)" stroke-width="2" vector-effect="non-scaling-stroke"/>` }).join('')).join('') + legs.map(l => { const mo = MODE[l.m] || MODE.train;
       return `<path class="rt" d="${legPath(l, at(l.va) || P(l.a), at(l.vb) || P(l.b))}" style="stroke:var(${mo[2]});stroke-width:3.2" stroke-dasharray="${mo[3]}"/>` }).join('');
     const byCity = {}; visits.forEach(x => (byCity[x.cid] ||= []).push(x));
     svg.querySelector('.rmv').innerHTML = visits.map(x => { const [cx, cy] = at(x);
@@ -883,7 +899,8 @@ function initDayMaps(v, dirs) {
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function makeDayMap(v, dir, k) {
   const svg = document.getElementById(`dm-${k}`), box = svg.parentElement, g = svg.querySelector('.dmp'), pop = box.querySelector('.pop'), card = document.getElementById(`dc-${k}`);
-  svg.querySelector('.dmr').innerHTML = routeLegs(v, dir).map(l => { const mo = MODE[l.m] || MODE.train; return `<path class="rt dim" data-date="${l.date}" d="${legPath(l)}" style="stroke:var(${mo[2]});stroke-width:2.6" stroke-dasharray="${mo[3]}"/>` }).join('');
+  svg.querySelector('.dmr').innerHTML = dayTripLines(v, dir).map(t => `<path class="rt dim" data-date="${t.date}" d="${tripPath(t)}" style="stroke:var(--m-tour);stroke-width:2.4" stroke-dasharray="${DAYTRIP_DASH}"/>`).join('') +
+    routeLegs(v, dir).map(l => { const mo = MODE[l.m] || MODE.train; return `<path class="rt dim" data-date="${l.date}" d="${legPath(l)}" style="stroke:var(${mo[2]});stroke-width:2.6" stroke-dasharray="${mo[3]}"/>` }).join('');
   const inDir = usedIn(dir), pl = Object.entries(v.places).filter(([p, o]) => D.coords[`p:${v.id}:${p}`] && (!o.cand || inDir.has(p)));
   const cityIds = [...new Set(stays(dir).map(s => s.where))].filter(c => D.coords[`c:${c}`]);
   g.innerHTML = cityIds.map(c => { const [x, y] = P(D.coords[`c:${c}`]); return `<rect class="base" data-c="${c}" x="${x}" y="${y}" width="1" height="1"/><text class="lbl b" data-cl="${c}" x="${x}" y="${y}">${esc(city(v, c))}</text>` }).join('') +

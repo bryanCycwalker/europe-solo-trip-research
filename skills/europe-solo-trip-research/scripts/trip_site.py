@@ -13,6 +13,7 @@ site.json:
   "variants": ["variant_A.json", "variant_B.json", …],     # paths relative to site.json (schema: references/10-trip-site.md)
   "shared": "shared.json",
   "photos": "photos/",                                      # folder from fetch_photos.py (<id>.jpg + credits.json)
+  "tier": "save",                                           # budget level the page opens on (save|mid|comfort) = the intake's money answer
   "interests": [{"emoji": "🏛️", "label": "世界遺產", "match": "世界遺產"}, …]  # categories the reader named in the intake;
                                                             # counted on the home cards (match = regex on place type + label)
 }
@@ -194,7 +195,7 @@ def main(cfg_path, out_path):
                                    src="data:image/jpeg;base64," + base64.b64encode(f.read_bytes()).decode())
 
     data = {k: cfg.get(k, "") for k in ("name", "subtitle", "defaults", "legend", "checked", "artifact_url")}
-    data.update(band=cfg.get("band"), pool={"legs": pool["legs"], "budget": pool["budget"]},
+    data.update(band=cfg.get("band"), tier=cfg.get("tier", "mid"), pool={"legs": pool["legs"], "budget": pool["budget"]},
                 interests=cfg.get("interests", []), variants=variants, shared=shared, photos=photos, coords=coords, extraCities=all_cities,
                 proj={"x0": x0, "y1": y1, "k": k})
     tpl = (Path(__file__).parent / "trip_site_template.html").read_text(encoding="utf-8")
